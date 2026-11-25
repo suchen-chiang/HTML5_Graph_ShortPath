@@ -1,0 +1,1204 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>14-1-5 GPS 導航實例：雙向無向圖與 heapq 優先佇列</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <style>
+    body {
+      font-family: 'Noto Sans TC', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    code, pre, .mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    /* 嚴禁右側課本程式碼選取與複製 */
+    #codeContainer,
+    #codeContainer * {
+      user-select: none;
+      -webkit-user-select: none;
+      -moz-user-select: none;
+      -ms-user-select: none;
+    }
+    @keyframes pulseRing {
+      0% { transform: scale(1); opacity: 0.75; }
+      70% { transform: scale(1.42); opacity: 0; }
+      100% { transform: scale(1.42); opacity: 0; }
+    }
+    .pulse-ring {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: pulseRing 1.8s infinite ease-out;
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.92); opacity: 0; }
+      60% { transform: scale(1.03); }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .heap-pop-in {
+      animation: popIn 0.35s ease-out;
+    }
+    @keyframes cardPop {
+      0% { transform: scale(1); }
+      40% { transform: scale(1.08); box-shadow: 0 0 0 4px rgba(217, 119, 6, 0.35); }
+      100% { transform: scale(1); }
+    }
+    .card-updated {
+      animation: cardPop 0.65s ease-out;
+    }
+    @keyframes dropIn {
+      0% { transform: translateY(-20px) scale(0.82); opacity: 0; }
+      100% { transform: translateY(0) scale(1); opacity: 1; }
+    }
+    .ball-drop {
+      animation: dropIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- 頂部導覽與控制列 -->
+  <header class="bg-white border-b border-slate-200 px-4 lg:px-8 py-3 shadow-sm sticky top-0 z-20">
+    <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-3">
+      <!-- 標題與起終點控制區 -->
+      <div class="flex flex-wrap items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold text-lg shadow-sm shrink-0">
+          <i class="fa-solid fa-route"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">第 14 章 14-1-5</span>
+            <span class="text-xs font-bold px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 mono">ch14_1_1.py（雙向無向圖版）</span>
+          </div>
+          <h1 class="text-lg sm:text-xl font-black text-slate-900 tracking-tight">
+            14-1-5 GPS 導航實例：雙向無向圖與 <code class="text-blue-700">heapq</code> 優先佇列
+          </h1>
+        </div>
+
+        <!-- 任意起終點下拉選單 + 快捷測試膠囊 -->
+        <div class="flex flex-wrap items-center gap-2 bg-slate-100 p-1.5 rounded-xl border border-slate-200">
+          <div class="flex items-center gap-1.5 px-1.5">
+            <label for="selectStart" class="text-xs font-black text-blue-800">起點:</label>
+            <select id="selectStart" class="px-2 py-1 rounded-lg border border-slate-300 bg-white text-slate-900 font-black text-xs sm:text-sm mono focus:outline-none focus:border-blue-600">
+              <option value="A">A</option>
+              <option value="B">B</option>
+              <option value="C">C</option>
+              <option value="D">D</option>
+              <option value="E">E</option>
+              <option value="G" selected>G</option>
+            </select>
+            <i class="fa-solid fa-arrow-right text-slate-400 text-xs"></i>
+            <label for="selectGoal" class="text-xs font-black text-amber-700">終點:</label>
+            <select id="selectGoal" class="px-2 py-1 rounded-lg border border-slate-300 bg-white text-slate-900 font-black text-xs sm:text-sm mono focus:outline-none focus:border-blue-600">
+              <option value="A">A</option>
+              <option value="B">B</option>
+              <option value="C" selected>C</option>
+              <option value="D">D</option>
+              <option value="E">E</option>
+              <option value="G">G</option>
+            </select>
+          </div>
+
+          <div class="h-5 w-[1px] bg-slate-300 hidden sm:block"></div>
+
+          <div class="flex flex-wrap items-center gap-1">
+            <button id="btnPresetGC" onclick="applyPreset('G', 'C')"
+              class="px-2.5 py-1 rounded-lg text-xs font-black transition bg-blue-600 text-white shadow-xs">
+              範例 1：G → C（反向導航）
+            </button>
+            <button id="btnPresetAE" onclick="applyPreset('A', 'E')"
+              class="px-2.5 py-1 rounded-lg text-xs font-bold transition text-slate-600 hover:bg-white hover:text-slate-900">
+              範例 2：A → E（課本例 1）
+            </button>
+            <button id="btnPresetCG" onclick="applyPreset('C', 'G')"
+              class="px-2.5 py-1 rounded-lg text-xs font-bold transition text-slate-600 hover:bg-white hover:text-slate-900">
+              範例 3：C → G（課本例 2）
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 播放與語音控制按鈕組 -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btnReset" class="px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-bold text-sm transition flex items-center gap-1.5" title="重置到步驟 0">
+          <i class="fa-solid fa-rotate-left"></i>
+          <span class="hidden sm:inline">重置</span>
+        </button>
+        <button id="btnPrev" class="px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed text-slate-800 font-bold text-sm transition flex items-center gap-1.5">
+          <i class="fa-solid fa-backward-step"></i>
+          <span>上一步</span>
+        </button>
+        <button id="btnPlay" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-sm transition flex items-center gap-2 min-w-[116px] justify-center">
+          <i id="playIcon" class="fa-solid fa-play"></i>
+          <span id="playText">自動播放</span>
+        </button>
+        <button id="btnNext" class="px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed text-slate-800 font-bold text-sm transition flex items-center gap-1.5">
+          <span>下一步</span>
+          <i class="fa-solid fa-forward-step"></i>
+        </button>
+
+        <div class="h-6 w-[1px] bg-slate-200 mx-0.5 hidden md:block"></div>
+
+        <button id="btnVoice" class="px-3 py-2 rounded-lg border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 font-bold text-sm transition flex items-center gap-1.5" title="切換中文語音旁白">
+          <i id="voiceIcon" class="fa-solid fa-volume-high"></i>
+          <span id="voiceText">語音開啟</span>
+        </button>
+        <select id="speedSelect" class="px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 font-bold text-sm focus:outline-none focus:border-blue-500" title="語音與播放語速">
+          <option value="0.8">0.8x 慢速</option>
+          <option value="1.0" selected>1.0x 正常</option>
+          <option value="1.2">1.2x 快速</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- 步驟進度條 -->
+    <div class="max-w-[1600px] mx-auto mt-3 pt-2 border-t border-slate-100">
+      <div id="stepBar" class="grid grid-cols-4 sm:grid-cols-8 gap-1.5"></div>
+    </div>
+  </header>
+
+  <!-- 主內容兩欄工作區 -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto p-4 lg:p-6 grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+    <!-- 左欄：區塊 A 道路網絡圖 + 語音字幕 + 區塊 B heapq 佇列 + 區塊 C min_dist & visited (7 欄) -->
+    <section class="lg:col-span-7 flex flex-col gap-5">
+
+      <!-- 區塊 A：SVG 無向道路網絡圖與字幕解說框 -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 flex flex-col">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <h2 id="mapHeaderTitle" class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+            <span class="w-2.5 h-6 rounded-full bg-blue-600 inline-block"></span>
+            雙向無向道路網路圖（起點 G → 終點 C）
+          </h2>
+          <!-- 圖例說明 -->
+          <div class="flex flex-wrap items-center gap-3 text-xs sm:text-sm font-medium text-slate-600">
+            <span class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded-full bg-[#14532d] inline-block"></span>未訪問</span>
+            <span class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded-full bg-[#2563eb] inline-block ring-2 ring-blue-300"></span>當前節點</span>
+            <span class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded-full bg-[#d97706] inline-block"></span>檢查鄰居 / 終點</span>
+            <span class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded-full bg-[#b91c1c] inline-block"></span>已訪問 (visited)</span>
+          </div>
+        </div>
+
+        <!-- SVG 圖形畫布 (ViewBox 640x360) -->
+        <div class="relative w-full bg-slate-50/70 rounded-xl border border-slate-200/80 p-2 flex items-center justify-center">
+          <svg id="graphSvg" viewBox="0 0 640 360" class="w-full max-h-[345px] select-none">
+            <defs>
+              <!-- 動態探索與最終路徑箭頭定義（預設無向邊不套用箭頭） -->
+              <marker id="arrow-skip" markerWidth="10" markerHeight="10" refX="29" refY="3.5" orient="auto">
+                <path d="M0,0 L0,7 L9,3.5 z" fill="#64748b" />
+              </marker>
+              <marker id="arrow-active" markerWidth="10" markerHeight="10" refX="29" refY="3.5" orient="auto">
+                <path d="M0,0 L0,7 L9,3.5 z" fill="#d97706" />
+              </marker>
+              <marker id="arrow-success" markerWidth="10" markerHeight="10" refX="29" refY="3.5" orient="auto">
+                <path d="M0,0 L0,7 L9,3.5 z" fill="#2563eb" />
+              </marker>
+            </defs>
+            <g id="edgesLayer"></g>
+            <g id="calcBadgeLayer"></g>
+            <g id="nodesLayer"></g>
+          </svg>
+        </div>
+
+        <!-- 步驟詳解與語音旁白字幕框 -->
+        <div class="mt-4 rounded-xl bg-blue-50/80 border border-blue-200 p-4 flex items-start gap-3.5">
+          <div class="w-9 h-9 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0 mt-0.5">
+            <i class="fa-solid fa-comment-dots"></i>
+          </div>
+          <div class="flex-1">
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <span id="stepTitleBadge" class="text-sm font-black text-blue-800">步驟 0：初始化雙向無向圖與佇列</span>
+              <span id="speakingIndicator" class="hidden text-xs font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full flex items-center gap-1">
+                <i class="fa-solid fa-wave-square animate-pulse"></i> 語音講解中...
+              </span>
+            </div>
+            <p id="narrationText" class="text-base sm:text-lg font-medium text-slate-800 leading-relaxed"></p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 區塊 B：queue 優先佇列（Min-Heap）即時卡片列 -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <h3 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+            <span class="w-2.5 h-5 rounded-full bg-amber-500 inline-block"></span>
+            <code class="text-blue-700 font-bold">queue</code> 優先佇列（Min-Heap 三元組：<code class="text-slate-600">(累積距離, 節點, 路徑)</code>）
+          </h3>
+          <span class="text-xs font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-lg">
+            <i class="fa-solid fa-arrow-up-short-wide mr-1"></i><code>heappop</code> 永遠彈出隊首最小值
+          </span>
+        </div>
+        <div id="heapQueueContainer" class="flex flex-wrap items-center gap-2.5 min-h-[68px] bg-slate-50 rounded-xl border border-slate-200 p-3"></div>
+      </div>
+
+      <!-- 區塊 C：min_dist 距離字典 & visited 已訪問集合（雙欄並排） -->
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-5">
+        <!-- 左側 min_dist 字典卡片 (7 欄) -->
+        <div class="md:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+                <span class="w-2.5 h-5 rounded-full bg-blue-600 inline-block"></span>
+                <code class="text-blue-700 font-bold">min_dist</code> 最短距離字典
+              </h3>
+              <span class="text-xs text-slate-500 font-medium">動態收錄各節點最佳距離</span>
+            </div>
+            <div id="minDistGrid" class="grid grid-cols-3 sm:grid-cols-6 gap-2"></div>
+          </div>
+          <div class="mt-3 pt-2.5 border-t border-slate-100 bg-slate-900 text-slate-100 rounded-lg px-3 py-2 text-xs sm:text-sm mono overflow-x-auto whitespace-nowrap">
+            <span class="text-slate-400">min_dist = </span><span id="minDistRaw"></span>
+          </div>
+        </div>
+
+        <!-- 右側 visited 已訪問集合直立堆疊桶 (5 欄) -->
+        <div class="md:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 flex flex-col justify-between gap-3">
+          <div>
+            <h3 class="text-base font-bold text-slate-900 mb-2 flex items-center justify-between">
+              <span><code class="text-red-700 font-bold">visited = set()</code></span>
+              <span id="visitedCount" class="text-xs font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-600">0 / 6</span>
+            </h3>
+            <div class="flex items-center gap-3 bg-slate-50 rounded-xl border border-slate-200 p-2.5">
+              <!-- 課本風格直立堆疊桶 -->
+              <div id="visitedBucket" class="w-16 shrink-0 border-x-4 border-b-4 border-slate-700 rounded-b-xl px-1.5 py-1.5 flex flex-col-reverse items-center gap-1 min-h-[104px] bg-white"></div>
+              <div class="flex-1 flex flex-col gap-1.5">
+                <span class="text-xs font-bold text-slate-500">已訪問節點集合：</span>
+                <div id="visitedSetBox" class="flex flex-wrap gap-1 min-h-[28px] items-center"></div>
+                <p class="text-[11px] text-slate-500 leading-snug">
+                  若彈出的節點已在集合內，第 9 行 <code class="text-red-700 font-bold">continue</code> 直接略過舊紀錄。
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- 右欄：即時執行變數 + 雙向無向圖完整程式碼 + 雙向鄰接字典查詢視窗 (5 欄) -->
+    <aside class="lg:col-span-5 flex flex-col gap-5">
+
+      <!-- 頂部：即時執行變數列（5 個核心變數） -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
+        <h3 class="text-sm font-bold text-slate-500 uppercase tracking-wider mb-2.5 flex items-center gap-2">
+          <i class="fa-solid fa-microchip text-blue-600"></i>
+          即時執行變數列（Runtime Variables）
+        </h3>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 mono">
+          <div class="bg-blue-50 border border-blue-200 rounded-xl p-2">
+            <div class="text-[11px] text-blue-700 font-bold">current_node</div>
+            <div id="varCurrNode" class="text-base font-black text-blue-950 mt-0.5">'G'</div>
+          </div>
+          <div class="bg-blue-50 border border-blue-200 rounded-xl p-2">
+            <div class="text-[11px] text-blue-700 font-bold">current_distance</div>
+            <div id="varCurrDist" class="text-base font-black text-blue-950 mt-0.5">0</div>
+          </div>
+          <div class="bg-amber-50 border border-amber-200 rounded-xl p-2">
+            <div class="text-[11px] text-amber-700 font-bold">neighbor</div>
+            <div id="varNeighbor" class="text-base font-black text-amber-950 mt-0.5">-</div>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-2">
+            <div class="text-[11px] text-slate-600 font-bold">distance</div>
+            <div id="varDistance" class="text-base font-black text-slate-900 mt-0.5">-</div>
+          </div>
+          <div class="col-span-2 bg-slate-50 border border-slate-200 rounded-xl p-2">
+            <div class="text-[11px] text-slate-600 font-bold">path（累積節點順序）</div>
+            <div id="varPath" class="text-sm font-black text-blue-800 mt-0.5 truncate">[]</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 中央：雙向無向圖版 ch14_1_1.py 完整程式碼區（嚴禁選取與複製） -->
+      <div class="bg-slate-900 rounded-2xl border border-slate-800 shadow-md p-4 sm:p-5 flex-1 flex flex-col overflow-hidden min-h-[370px]">
+        <div class="flex items-center justify-between pb-3 mb-2.5 border-b border-slate-800">
+          <div class="flex items-center gap-2">
+            <span class="w-3 h-3 rounded-full bg-red-500 inline-block"></span>
+            <span class="w-3 h-3 rounded-full bg-amber-400 inline-block"></span>
+            <span class="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span>
+            <span class="text-slate-300 font-bold text-sm mono ml-2">ch14_1_1.py（雙向無向圖完整版）</span>
+          </div>
+          <span class="text-xs text-slate-400">高亮行＝目前執行位置</span>
+        </div>
+        <div id="codeContainer" class="overflow-y-auto pr-1 space-y-0.5 text-xs sm:text-[12.5px] leading-relaxed mono flex-1 select-none"></div>
+      </div>
+
+      <!-- 底部：雙向圖鄰接字典查詢視窗 -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
+            <span class="w-2.5 h-5 rounded-full bg-slate-700 inline-block"></span>
+            雙向圖鄰接字典查詢：<code id="graphQueryLabel" class="text-blue-700 font-bold">graph.get('G')</code>
+          </h3>
+          <span class="text-xs font-bold px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">已補齊雙向邊</span>
+        </div>
+        <div id="graphDictContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs mono"></div>
+      </div>
+
+    </aside>
+
+  </main>
+
+  <script>
+    // ==========================================
+    // 1. 雙向無向道路網絡圖拓撲與資料定義 (ViewBox 640x360)
+    // ==========================================
+    const NODE_POS = {
+      A: { x: 80,  y: 180 },
+      B: { x: 220, y: 275 },
+      C: { x: 220, y: 85  },
+      D: { x: 410, y: 85  },
+      E: { x: 410, y: 275 },
+      G: { x: 560, y: 180 }
+    };
+
+    const NODE_ORDER = ['A', 'B', 'C', 'D', 'E', 'G'];
+
+    // 雙向無向圖鄰接表（完整補齊反向邊權重）
+    const UNDIRECTED_GRAPH = {
+      A: { B: 2, C: 4 },
+      B: { A: 2, C: 7, E: 6 },
+      C: { A: 4, B: 7, D: 6, E: 2 },
+      D: { C: 6, E: 8, G: 4 },
+      E: { B: 6, C: 2, D: 8, G: 2 },
+      G: { D: 4, E: 2 }
+    };
+
+    // 無向邊清單（初始純無向邊無箭頭，探索與完成時依實際行進方向動態繪製箭頭）
+    const EDGES = [
+      { from: 'A', to: 'C', w: 4, lx: 138, ly: 118 },
+      { from: 'A', to: 'B', w: 2, lx: 138, ly: 242 },
+      { from: 'B', to: 'C', w: 7, lx: 202, ly: 180 },
+      { from: 'B', to: 'E', w: 6, lx: 315, ly: 296 },
+      { from: 'C', to: 'D', w: 6, lx: 315, ly: 66  },
+      { from: 'C', to: 'E', w: 2, lx: 332, ly: 168 },
+      { from: 'D', to: 'E', w: 8, lx: 428, ly: 180 },
+      { from: 'D', to: 'G', w: 4, lx: 498, ly: 118 },
+      { from: 'E', to: 'G', w: 2, lx: 498, ly: 242 }
+    ];
+
+    // 雙向無向圖版 ch14_1_1.py 完整程式碼
+    const CODE_LINES = [
+      { num: 1,  text: "# ch14_1_1.py（雙向無向圖版：支援任意兩點雙向導航）" },
+      { num: 2,  text: "import heapq" },
+      { num: 3,  text: "" },
+      { num: 4,  text: "def dijkstra(graph, start, goal):" },
+      { num: 5,  text: "    queue = [(0, start, [])]   # 優先佇列：(累積距離, 節點, 路徑)" },
+      { num: 6,  text: "    visited = set()            # 訪問集合：追蹤已確認最短距離的節點" },
+      { num: 7,  text: "    min_dist = {start: 0}      # 距離字典：記錄起點到各點目前最短距離" },
+      { num: 8,  text: "    while queue:" },
+      { num: 9,  text: "        (current_distance, current_node, path) = heapq.heappop(queue)" },
+      { num: 10, text: "        if current_node in visited:" },
+      { num: 11, text: "            continue           # 已訪問過則跳過較舊的重複紀錄" },
+      { num: 12, text: "        visited.add(current_node)" },
+      { num: 13, text: "        path = path + [current_node]" },
+      { num: 14, text: "        if current_node == goal:" },
+      { num: 15, text: "            return (current_distance, path)  # 抵達終點提前結束" },
+      { num: 16, text: "        for neighbor, weight in graph.get(current_node, {}).items():" },
+      { num: 17, text: "            distance = current_distance + weight" },
+      { num: 18, text: "            if neighbor not in visited and \\" },
+      { num: 19, text: "               (neighbor not in min_dist or distance < min_dist[neighbor]):" },
+      { num: 20, text: "                min_dist[neighbor] = distance" },
+      { num: 21, text: "                heapq.heappush(queue, (distance, neighbor, path))" },
+      { num: 22, text: "    return (float(\"inf\"), [])" },
+      { num: 23, text: "" },
+      { num: 24, text: "# 雙向補齊：無向道路網絡鄰接表（修正原書單向限制）" },
+      { num: 25, text: "graph = {" },
+      { num: 26, text: "    'A': {'B': 2, 'C': 4},                    # 雙向補齊" },
+      { num: 27, text: "    'B': {'A': 2, 'C': 7, 'E': 6},            # 雙向補齊" },
+      { num: 28, text: "    'C': {'A': 4, 'B': 7, 'D': 6, 'E': 2},    # 雙向補齊" },
+      { num: 29, text: "    'D': {'C': 6, 'E': 8, 'G': 4},            # 雙向補齊" },
+      { num: 30, text: "    'E': {'B': 6, 'C': 2, 'D': 8, 'G': 2},    # 雙向補齊" },
+      { num: 31, text: "    'G': {'D': 4, 'E': 2}                     # 雙向補齊（不再是死胡同）" },
+      { num: 32, text: "}" },
+      { num: 33, text: "distance, path = dijkstra(graph, start, goal)" },
+      { num: 34, text: "print(f\"從 {start} 到 {goal} 的最短路徑距離: {distance}\")" },
+      { num: 35, text: "print(f\"最短路徑: {' -> '.join(path)}\")" }
+    ];
+
+    // ==========================================
+    // 2. 通用動態演算法步進快照生成器
+    // ==========================================
+    function formatPathStr(arr) {
+      if (arr.length === 0) return "[]";
+      return "[" + arr.map(x => `'${x}'`).join(", ") + "]";
+    }
+
+    function cloneQueueForDisplay(q) {
+      const sorted = [...q].sort((a, b) => a.cost - b.cost);
+      return sorted.map((item, idx) => ({
+        cost: item.cost,
+        node: item.node,
+        path: formatPathStr(item.path),
+        isNew: Boolean(item.isNew),
+        isPopNext: idx === 0
+      }));
+    }
+
+    function getEdgeBadgePos(u, v, indexOffset) {
+      const p1 = NODE_POS[u];
+      const p2 = NODE_POS[v];
+      let mx = (p1.x + p2.x) / 2;
+      let my = (p1.y + p2.y) / 2;
+      const dx = p2.x - p1.x;
+      const dy = p2.y - p1.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const nx = -dy / len;
+      const ny = dx / len;
+      const shift = (indexOffset % 2 === 0 ? 1 : -1) * 23;
+      mx = Math.max(92, Math.min(548, Math.round(mx + nx * shift)));
+      my = Math.max(24, Math.min(315, Math.round(my + ny * shift)));
+      return { x: mx, y: my };
+    }
+
+    function generateDijkstraSteps(start, goal) {
+      const steps = [];
+      let queue = [{ cost: 0, node: start, path: [], isNew: true }];
+      const visited = new Set();
+      const minDist = { [start]: 0 };
+
+      // 步驟 0：初始化
+      steps.push({
+        shortTitle: "0. 初始化",
+        title: `步驟 0：初始化雙向無向圖與資料結構（起點 ${start} → 終點 ${goal}）`,
+        start,
+        goal,
+        visited: [],
+        current: start,
+        neighbors: [],
+        activeEdges: [],
+        badges: [],
+        queue: cloneQueueForDisplay(queue),
+        minDist: { ...minDist },
+        prevMinDist: {},
+        updatedKeys: [start],
+        currPath: "[]",
+        queryNode: start,
+        highlightLines: [5, 6, 7, 33],
+        vars: { currNode: `'${start}'`, currDist: "0", neighbor: "-", distance: "-", path: "[]" },
+        narration: `雙向無向圖已補齊所有反向連線，支援從 ${start} 導航至 ${goal}。首先建立優先佇列 queue 放入三元組 (0, '${start}', [])，建立空集合 visited，並在距離字典 min_dist 中記錄起點 '${start}' 為 0。`
+      });
+
+      let stepCount = 1;
+
+      while (queue.length > 0) {
+        queue.forEach(item => { item.isNew = false; });
+        queue.sort((a, b) => a.cost - b.cost);
+
+        const currItem = queue.shift();
+        const currDist = currItem.cost;
+        const currNode = currItem.node;
+
+        // 若已在 visited 中，展示 continue 略過重複舊紀錄
+        if (visited.has(currNode)) {
+          steps.push({
+            shortTitle: `${stepCount}. 略過 ${currNode}`,
+            title: `步驟 ${stepCount}：彈出過時項目 (${currDist}, '${currNode}')，已在 visited 中略過`,
+            start,
+            goal,
+            visited: Array.from(visited),
+            current: currNode,
+            neighbors: [],
+            activeEdges: [],
+            badges: [
+              { x: NODE_POS[currNode].x, y: Math.max(26, NODE_POS[currNode].y - 68), text: `${currNode} 已在 visited 中，continue 略過`, type: "skip" }
+            ],
+            queue: cloneQueueForDisplay(queue),
+            minDist: { ...minDist },
+            prevMinDist: {},
+            updatedKeys: [],
+            currPath: formatPathStr(currItem.path),
+            queryNode: currNode,
+            highlightLines: [8, 9, 10, 11],
+            vars: {
+              currNode: `'${currNode}'`,
+              currDist: `${currDist}`,
+              neighbor: "已訪問",
+              distance: "-",
+              path: formatPathStr(currItem.path)
+            },
+            narration: `從佇列取出 (${currDist}, '${currNode}')，但第 10 行檢查發現 '${currNode}' 已經存在於 visited 集合中，表示先前已經用更短距離處理過它，因此執行 continue 直接略過這筆重複的舊紀錄。`
+          });
+          stepCount++;
+          continue;
+        }
+
+        visited.add(currNode);
+        const currPath = [...currItem.path, currNode];
+
+        // 命中終點，提前結束並將唯一最短路徑高亮為藍色（#2563eb）有向路線
+        if (currNode === goal) {
+          const finalEdges = [];
+          for (let k = 0; k < currPath.length - 1; k++) {
+            finalEdges.push({ from: currPath[k], to: currPath[k + 1], status: "success" });
+          }
+          const pathArrowStr = currPath.join(" → ");
+          steps.push({
+            shortTitle: `${stepCount}. 抵達 ${goal}`,
+            title: `步驟 ${stepCount}：彈出 (${currDist}, '${goal}')，命中終點提前結束！`,
+            start,
+            goal,
+            visited: Array.from(visited),
+            current: goal,
+            neighbors: [],
+            activeEdges: finalEdges,
+            badges: [
+              { x: 320, y: 338, text: `${pathArrowStr} 最短距離 = ${currDist}`, type: "success" }
+            ],
+            queue: queue.map(item => ({
+              cost: item.cost,
+              node: item.node,
+              path: formatPathStr(item.path),
+              isNew: false,
+              isPopNext: false
+            })),
+            minDist: { ...minDist },
+            prevMinDist: {},
+            updatedKeys: [],
+            currPath: formatPathStr(currPath),
+            queryNode: goal,
+            highlightLines: [9, 12, 13, 14, 15, 34, 35],
+            vars: {
+              currNode: `'${goal}'`,
+              currDist: `${currDist}`,
+              neighbor: "命中終點",
+              distance: `${currDist}`,
+              path: formatPathStr(currPath)
+            },
+            narration: `優先佇列彈出最小值 (${currDist}, '${goal}')，組合完整路徑 ${pathArrowStr}。第 14 行判斷 current_node 等於終點 '${goal}'，函式立刻提前回傳最短距離 ${currDist} 與路徑 ${pathArrowStr}！`
+          });
+          break;
+        }
+
+        // 探索雙向鄰居並進行鬆弛更新
+        const adj = UNDIRECTED_GRAPH[currNode] || {};
+        const neighborEntries = Object.entries(adj);
+        const activeEdges = [];
+        const badges = [];
+        const updatedKeys = [];
+        const prevMinDist = {};
+        const examinedNames = [];
+        const newDistances = [];
+        const speechSegments = [];
+
+        neighborEntries.forEach(([nb, weight], idx) => {
+          const newDist = currDist + weight;
+          examinedNames.push(`'${nb}'`);
+          newDistances.push(`${newDist}`);
+          const bPos = getEdgeBadgePos(currNode, nb, idx);
+
+          if (visited.has(nb)) {
+            activeEdges.push({ from: currNode, to: nb, status: "skip" });
+            badges.push({ x: bPos.x, y: bPos.y, text: `${nb} 已訪問 (略過)`, type: "skip" });
+            speechSegments.push(`鄰居 ${nb} 已在 visited 集合中略過`);
+          } else if (minDist[nb] === undefined || newDist < minDist[nb]) {
+            const oldLabel = minDist[nb] === undefined ? "∞" : `${minDist[nb]}`;
+            prevMinDist[nb] = oldLabel;
+            minDist[nb] = newDist;
+            updatedKeys.push(nb);
+            queue.push({ cost: newDist, node: nb, path: currPath, isNew: true });
+            activeEdges.push({ from: currNode, to: nb, status: "active" });
+            badges.push({
+              x: bPos.x,
+              y: bPos.y,
+              text: `${currDist}+${weight}=${newDist} < ${oldLabel} (推入!)`,
+              type: "success"
+            });
+            speechSegments.push(`鄰居 ${nb} 新距離 ${currDist} 加 ${weight} 等於 ${newDist}，小於原本的 ${oldLabel}，更新並推入佇列`);
+          } else {
+            activeEdges.push({ from: currNode, to: nb, status: "skip" });
+            badges.push({
+              x: bPos.x,
+              y: bPos.y,
+              text: `${currDist}+${weight}=${newDist} ≥ ${minDist[nb]} (略過)`,
+              type: "skip"
+            });
+            speechSegments.push(`鄰居 ${nb} 新距離 ${newDist} 未小於已知的 ${minDist[nb]}，不更新`);
+          }
+        });
+
+        steps.push({
+          shortTitle: `${stepCount}. 彈出 ${currNode}`,
+          title: `步驟 ${stepCount}：heappop 取出 (${currDist}, '${currNode}')，探索雙向鄰居`,
+          start,
+          goal,
+          visited: Array.from(visited),
+          current: currNode,
+          neighbors: neighborEntries.map(([nb]) => nb),
+          activeEdges,
+          badges,
+          queue: cloneQueueForDisplay(queue),
+          minDist: { ...minDist },
+          prevMinDist,
+          updatedKeys,
+          currPath: formatPathStr(currPath),
+          queryNode: currNode,
+          highlightLines: [9, 12, 13, 16, 17, 18, 19, 20, 21],
+          vars: {
+            currNode: `'${currNode}'`,
+            currDist: `${currDist}`,
+            neighbor: examinedNames.join(", ") || "無",
+            distance: newDistances.join(", ") || "-",
+            path: formatPathStr(currPath)
+          },
+          narration: `從佇列取出距離最小的節點 ${currNode}（累積距離 ${currDist}），加入 visited 並更新路徑為 ${formatPathStr(currPath)}。依序查詢雙向鄰居：${speechSegments.join("；")}。`
+        });
+
+        stepCount++;
+      }
+
+      return steps;
+    }
+
+    // ==========================================
+    // 3. 應用程式狀態與 DOM 參考
+    // ==========================================
+    let currentStart = 'G';
+    let currentGoal = 'C';
+    let activeSteps = [];
+    let currentStep = 0;
+    let isPlaying = false;
+    let voiceEnabled = true;
+    let playbackSpeed = 1.0;
+    let autoAdvanceTimer = null;
+
+    const elStepBar = document.getElementById('stepBar');
+    const elMapHeaderTitle = document.getElementById('mapHeaderTitle');
+    const elEdgesLayer = document.getElementById('edgesLayer');
+    const elCalcBadgeLayer = document.getElementById('calcBadgeLayer');
+    const elNodesLayer = document.getElementById('nodesLayer');
+    const elStepTitleBadge = document.getElementById('stepTitleBadge');
+    const elNarrationText = document.getElementById('narrationText');
+    const elSpeakingIndicator = document.getElementById('speakingIndicator');
+    const elHeapQueueContainer = document.getElementById('heapQueueContainer');
+    const elMinDistGrid = document.getElementById('minDistGrid');
+    const elMinDistRaw = document.getElementById('minDistRaw');
+    const elVisitedBucket = document.getElementById('visitedBucket');
+    const elVisitedCount = document.getElementById('visitedCount');
+    const elVisitedSetBox = document.getElementById('visitedSetBox');
+    const elCodeContainer = document.getElementById('codeContainer');
+    const elGraphQueryLabel = document.getElementById('graphQueryLabel');
+    const elGraphDictContainer = document.getElementById('graphDictContainer');
+
+    const selectStart = document.getElementById('selectStart');
+    const selectGoal = document.getElementById('selectGoal');
+    const btnPrev = document.getElementById('btnPrev');
+    const btnNext = document.getElementById('btnNext');
+    const btnPlay = document.getElementById('btnPlay');
+    const btnReset = document.getElementById('btnReset');
+    const btnVoice = document.getElementById('btnVoice');
+    const speedSelect = document.getElementById('speedSelect');
+
+    // ==========================================
+    // 4. 初始化介面與防複製保護
+    // ==========================================
+    function initCodePanel() {
+      elCodeContainer.innerHTML = CODE_LINES.map(line => `
+        <div id="codeLine-${line.num}" class="code-line flex items-start px-2.5 py-0.5 rounded transition-colors duration-200 select-none">
+          <span class="w-7 text-right pr-3 text-slate-500 select-none shrink-0">${line.num}</span>
+          <pre class="text-slate-200 whitespace-pre select-none">${escapeHtml(line.text)}</pre>
+        </div>
+      `).join('');
+
+      // 嚴格禁止右側課本程式碼選取與複製
+      ['copy', 'cut', 'selectstart', 'contextmenu'].forEach(evtName => {
+        elCodeContainer.addEventListener(evtName, (e) => {
+          e.preventDefault();
+          return false;
+        });
+      });
+    }
+
+    function buildStepBar() {
+      const cols = Math.min(Math.max(activeSteps.length, 4), 8);
+      elStepBar.className = `grid grid-cols-2 sm:grid-cols-${cols} gap-1.5`;
+      elStepBar.innerHTML = activeSteps.map((s, idx) => `
+        <button onclick="goToStep(${idx})" id="stepBtn-${idx}"
+          class="px-2 py-1.5 rounded-lg text-xs font-bold border transition truncate text-center">
+          ${s.shortTitle}
+        </button>
+      `).join('');
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function updatePresetHighlight() {
+      const presets = [
+        { id: 'btnPresetGC', s: 'G', g: 'C' },
+        { id: 'btnPresetAE', s: 'A', g: 'E' },
+        { id: 'btnPresetCG', s: 'C', g: 'G' }
+      ];
+      presets.forEach(p => {
+        const btn = document.getElementById(p.id);
+        if (currentStart === p.s && currentGoal === p.g) {
+          btn.className = "px-2.5 py-1 rounded-lg text-xs font-black transition bg-blue-600 text-white shadow-xs";
+        } else {
+          btn.className = "px-2.5 py-1 rounded-lg text-xs font-bold transition text-slate-600 hover:bg-white hover:text-slate-900";
+        }
+      });
+    }
+
+    function applyPreset(s, g) {
+      selectStart.value = s;
+      selectGoal.value = g;
+      runNewRoute(s, g, true);
+    }
+
+    function runNewRoute(s, g, shouldSpeak = true) {
+      setPlayingState(false);
+      if (s === g) {
+        g = NODE_ORDER.find(n => n !== s);
+        selectGoal.value = g;
+      }
+      currentStart = s;
+      currentGoal = g;
+      updatePresetHighlight();
+
+      elMapHeaderTitle.innerHTML = `<span class="w-2.5 h-6 rounded-full bg-blue-600 inline-block"></span>雙向無向道路網路圖（起點 ${s} → 終點 ${g}）`;
+      activeSteps = generateDijkstraSteps(s, g);
+      buildStepBar();
+      renderStep(0, shouldSpeak);
+    }
+
+    // ==========================================
+    // 5. 核心渲染邏輯
+    // ==========================================
+    function renderStep(stepIdx, shouldSpeak = true) {
+      currentStep = stepIdx;
+      const step = activeSteps[stepIdx];
+
+      activeSteps.forEach((_, idx) => {
+        const btn = document.getElementById(`stepBtn-${idx}`);
+        if (!btn) return;
+        if (idx === stepIdx) {
+          btn.className = "px-2 py-1.5 rounded-lg text-xs font-black border border-blue-600 bg-blue-600 text-white shadow-sm truncate text-center";
+        } else if (idx < stepIdx) {
+          btn.className = "px-2 py-1.5 rounded-lg text-xs font-bold border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 truncate text-center";
+        } else {
+          btn.className = "px-2 py-1.5 rounded-lg text-xs font-bold border border-slate-200 bg-slate-50 text-slate-500 hover:bg-slate-100 truncate text-center";
+        }
+      });
+
+      btnPrev.disabled = stepIdx === 0;
+      btnNext.disabled = stepIdx === activeSteps.length - 1;
+
+      elStepTitleBadge.textContent = step.title;
+      elNarrationText.textContent = step.narration;
+
+      // 更新右側 5 個即時執行變數
+      document.getElementById('varCurrNode').textContent = step.vars.currNode;
+      document.getElementById('varCurrDist').textContent = step.vars.currDist;
+      document.getElementById('varNeighbor').textContent = step.vars.neighbor;
+      document.getElementById('varDistance').textContent = step.vars.distance;
+      document.getElementById('varPath').textContent = step.vars.path;
+
+      // 高亮並自動捲動程式碼行
+      let firstActiveLineEl = null;
+      CODE_LINES.forEach(line => {
+        const lineEl = document.getElementById(`codeLine-${line.num}`);
+        if (step.highlightLines.includes(line.num)) {
+          lineEl.className = "code-line flex items-start px-2.5 py-0.5 rounded bg-blue-600/30 border-l-4 border-amber-400 transition-colors duration-200 select-none";
+          lineEl.querySelector('pre').className = "text-white font-bold whitespace-pre select-none";
+          if (!firstActiveLineEl) firstActiveLineEl = lineEl;
+        } else {
+          lineEl.className = "code-line flex items-start px-2.5 py-0.5 rounded border-l-4 border-transparent transition-colors duration-200 select-none";
+          lineEl.querySelector('pre').className = "text-slate-300 whitespace-pre select-none";
+        }
+      });
+      if (firstActiveLineEl) {
+        firstActiveLineEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }
+
+      renderGraphSvg(step);
+      renderHeapQueue(step);
+      renderMinDistAndVisited(step);
+      renderGraphDict(step);
+
+      if (shouldSpeak) {
+        speakStep(step);
+      }
+    }
+
+    function renderGraphSvg(step) {
+      elEdgesLayer.innerHTML = EDGES.map(edge => {
+        const activeObj = step.activeEdges.find(
+          e => (e.from === edge.from && e.to === edge.to) || (e.from === edge.to && e.to === edge.from)
+        );
+        const startId = activeObj ? activeObj.from : edge.from;
+        const endId = activeObj ? activeObj.to : edge.to;
+        const p1 = NODE_POS[startId];
+        const p2 = NODE_POS[endId];
+
+        let stroke = "#94a3b8";
+        let width = 3;
+        let markerAttr = ""; // 預設純無向邊無箭頭
+        let labelColor = "#475569";
+        let labelBg = "#ffffff";
+
+        if (activeObj) {
+          if (activeObj.status === "success") {
+            stroke = "#2563eb";
+            width = 5;
+            markerAttr = 'marker-end="url(#arrow-success)"';
+            labelColor = "#1d4ed8";
+            labelBg = "#eff6ff";
+          } else if (activeObj.status === "skip") {
+            stroke = "#64748b";
+            width = 4;
+            markerAttr = 'marker-end="url(#arrow-skip)"';
+            labelColor = "#334155";
+            labelBg = "#f1f5f9";
+          } else {
+            stroke = "#d97706";
+            width = 4.5;
+            markerAttr = 'marker-end="url(#arrow-active)"';
+            labelColor = "#b45309";
+            labelBg = "#fffbeb";
+          }
+        }
+
+        return `
+          <g>
+            <line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}"
+                  stroke="${stroke}" stroke-width="${width}" ${markerAttr} />
+            <rect x="${edge.lx - 13}" y="${edge.ly - 13}" width="26" height="24" rx="6"
+                  fill="${labelBg}" stroke="${activeObj ? stroke : '#cbd5e1'}" stroke-width="1.5" />
+            <text x="${edge.lx}" y="${edge.ly + 5}" fill="${labelColor}"
+                  font-size="16" font-weight="800" text-anchor="middle">${edge.w}</text>
+          </g>
+        `;
+      }).join('');
+
+      elCalcBadgeLayer.innerHTML = step.badges.map(b => {
+        const isSuccess = b.type === "success";
+        const bg = isSuccess ? "#1e40af" : "#475569";
+        const border = isSuccess ? "#93c5fd" : "#cbd5e1";
+        const w = b.text.length * 10.5 + 24;
+        return `
+          <g>
+            <rect x="${b.x - w / 2}" y="${b.y - 14}" width="${w}" height="26" rx="8"
+                  fill="${bg}" stroke="${border}" stroke-width="1.5" />
+            <text x="${b.x}" y="${b.y + 4}" fill="#ffffff"
+                  font-size="13" font-weight="700" text-anchor="middle">${b.text}</text>
+          </g>
+        `;
+      }).join('');
+
+      elNodesLayer.innerHTML = NODE_ORDER.map(id => {
+        const pos = NODE_POS[id];
+        const isCurrent = step.current === id;
+        const isNeighbor = step.neighbors.includes(id);
+        const isVisited = step.visited.includes(id);
+        const isGoal = step.goal === id;
+        const isStart = step.start === id;
+
+        let fill = "#14532d";
+        let stroke = "#ffffff";
+        if (isCurrent) {
+          fill = "#2563eb";
+          stroke = "#93c5fd";
+        } else if (isNeighbor || (isGoal && !isVisited)) {
+          fill = "#d97706";
+          stroke = "#fde68a";
+        } else if (isVisited) {
+          fill = "#b91c1c";
+          stroke = "#fecaca";
+        }
+
+        const hasVal = step.minDist[id] !== undefined;
+        const isUpdated = step.updatedKeys.includes(id);
+        const prevVal = step.prevMinDist[id];
+        let capsuleText = hasVal ? `${step.minDist[id]}` : '∞';
+        let capsuleW = 44;
+        let distBg = "#0f172a";
+
+        if (isUpdated) {
+          distBg = "#15803d"; // 綠色更新變化提示
+          if (prevVal !== undefined) {
+            capsuleText = `${prevVal}→${step.minDist[id]}`;
+            capsuleW = 62;
+          }
+        }
+
+        const roleTag = isStart ? "起點" : isGoal ? "終點" : "";
+
+        return `
+          <g>
+            ${isCurrent ? `<circle cx="${pos.x}" cy="${pos.y}" r="27" fill="none" stroke="#2563eb" stroke-width="4" class="pulse-ring" />` : ''}
+            <circle cx="${pos.x}" cy="${pos.y}" r="25" fill="${fill}" stroke="${stroke}" stroke-width="3" />
+            <text x="${pos.x}" y="${pos.y + 7}" fill="#ffffff" font-size="20" font-weight="900" text-anchor="middle">${id}</text>
+            <!-- 節點上方即時 min_dist 距離膠囊 -->
+            <rect x="${pos.x - capsuleW / 2}" y="${pos.y - 49}" width="${capsuleW}" height="21" rx="6" fill="${distBg}" stroke="#ffffff" stroke-width="1" />
+            <text x="${pos.x}" y="${pos.y - 34}" fill="#ffffff" font-size="12.5" font-weight="800" text-anchor="middle" class="mono">${capsuleText}</text>
+            ${roleTag ? `
+              <rect x="${pos.x - 20}" y="${pos.y + 29}" width="40" height="18" rx="5" fill="${isStart ? '#1d4ed8' : '#b45309'}" />
+              <text x="${pos.x}" y="${pos.y + 42}" fill="#ffffff" font-size="11" font-weight="700" text-anchor="middle">${roleTag}</text>
+            ` : ''}
+          </g>
+        `;
+      }).join('');
+    }
+
+    function renderHeapQueue(step) {
+      if (step.queue.length === 0) {
+        elHeapQueueContainer.innerHTML = `<span class="text-sm text-slate-400 mono">queue = []（優先佇列已空）</span>`;
+        return;
+      }
+      elHeapQueueContainer.innerHTML = step.queue.map(item => {
+        const badgeStyle = item.isPopNext
+          ? "border-blue-600 bg-blue-50 text-blue-950 ring-2 ring-blue-200"
+          : item.isNew
+            ? "border-amber-500 bg-amber-50 text-amber-950"
+            : "border-slate-300 bg-white text-slate-700";
+        return `
+          <div class="px-3 py-2 rounded-xl border-2 ${badgeStyle} mono text-xs sm:text-sm font-bold flex items-center gap-2 shadow-2xs ${item.isNew ? 'heap-pop-in' : ''}">
+            <span class="px-1.5 py-0.5 rounded bg-slate-900 text-white font-black">${item.cost}</span>
+            <span>'${item.node}'</span>
+            <span class="text-slate-500">${item.path}</span>
+            ${item.isPopNext ? `<span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-blue-600 text-white">隊首最小</span>` : ''}
+            ${item.isNew ? `<span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-amber-500 text-white">heappush</span>` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderMinDistAndVisited(step) {
+      elMinDistGrid.innerHTML = NODE_ORDER.map(key => {
+        const hasVal = step.minDist[key] !== undefined;
+        const val = hasVal ? step.minDist[key] : '未收錄(∞)';
+        const isUpdated = step.updatedKeys.includes(key);
+        const prevVal = step.prevMinDist[key];
+        const isVisited = step.visited.includes(key);
+
+        let cardStyle = "border-slate-200 bg-slate-50";
+        let valStyle = hasVal ? "text-slate-900 text-lg" : "text-slate-400 text-[11px]";
+        if (isUpdated) {
+          cardStyle = "border-amber-500 bg-amber-50 card-updated";
+          valStyle = "text-amber-700 text-lg";
+        } else if (isVisited) {
+          cardStyle = "border-red-200 bg-red-50/40";
+          valStyle = "text-red-800 text-lg";
+        }
+
+        return `
+          <div class="rounded-xl border-2 ${cardStyle} p-2 text-center transition-all">
+            <div class="text-xs font-bold text-slate-500 mono">'${key}'</div>
+            <div class="font-black ${valStyle} mono mt-0.5 leading-tight">${val}</div>
+            <div class="h-4 mt-0.5 flex items-center justify-center">
+              ${isUpdated && prevVal !== undefined
+                ? `<span class="text-[10px] font-bold px-1 rounded bg-emerald-100 text-emerald-800 mono">${prevVal}→${step.minDist[key]}</span>`
+                : isVisited
+                  ? `<span class="text-[10px] font-bold text-red-600">已確認</span>`
+                  : `<span class="text-[10px] text-slate-400">待探索</span>`
+              }
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const recordedPairs = NODE_ORDER
+        .filter(k => step.minDist[k] !== undefined)
+        .map(k => `'${k}': ${step.minDist[k]}`)
+        .join(', ');
+      elMinDistRaw.textContent = `{${recordedPairs}}`;
+
+      // visited 直立堆疊桶 + 集合徽章
+      elVisitedCount.textContent = `${step.visited.length} / 6`;
+      elVisitedBucket.innerHTML = step.visited.map((nodeId, idx) => {
+        const isLatest = idx === step.visited.length - 1;
+        return `
+          <div class="w-8 h-8 rounded-full bg-[#b91c1c] text-white font-black text-xs flex items-center justify-center shadow-xs ${isLatest ? 'ball-drop ring-2 ring-amber-400' : ''}">
+            ${nodeId}
+          </div>
+        `;
+      }).join('');
+
+      if (step.visited.length === 0) {
+        elVisitedSetBox.innerHTML = `<span class="text-xs text-slate-400 mono">set()</span>`;
+      } else {
+        elVisitedSetBox.innerHTML = step.visited.map(id => `
+          <span class="px-2 py-0.5 rounded bg-red-100 border border-red-300 text-red-900 font-black text-xs mono">'${id}'</span>
+        `).join('');
+      }
+    }
+
+    function renderGraphDict(step) {
+      const qNode = step.queryNode;
+      elGraphQueryLabel.textContent = qNode ? `graph.get('${qNode}')` : `graph`;
+
+      elGraphDictContainer.innerHTML = NODE_ORDER.map(key => {
+        const isMainActive = qNode === key;
+        const innerEntries = Object.entries(UNDIRECTED_GRAPH[key]).map(([subK, w]) => {
+          const isSubActive = isMainActive && step.neighbors.includes(subK);
+          return `<span class="${isSubActive ? 'bg-amber-300 text-slate-950 font-black px-1 rounded' : ''}">'${subK}':${w}</span>`;
+        }).join(', ');
+
+        return `
+          <div class="px-2.5 py-1.5 rounded-lg border transition-colors ${isMainActive ? 'bg-blue-50 border-blue-500 text-blue-950 font-bold shadow-2xs' : 'bg-slate-50 border-slate-200 text-slate-700'}">
+            <span class="${isMainActive ? 'text-blue-700 font-black' : 'text-slate-900 font-bold'}">'${key}'</span>: {${innerEntries}}
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ==========================================
+    // 6. 中文語音合成（Web Speech API）與自動播放控制
+    // ==========================================
+    function stopSpeech() {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+      elSpeakingIndicator.classList.add('hidden');
+      if (autoAdvanceTimer) {
+        clearTimeout(autoAdvanceTimer);
+        autoAdvanceTimer = null;
+      }
+    }
+
+    function speakStep(step) {
+      stopSpeech();
+
+      const scheduleNextIfAuto = (delayMs) => {
+        if (!isPlaying) return;
+        if (currentStep < activeSteps.length - 1) {
+          autoAdvanceTimer = setTimeout(() => {
+            if (isPlaying) renderStep(currentStep + 1, true);
+          }, delayMs);
+        } else {
+          setPlayingState(false);
+        }
+      };
+
+      if (!voiceEnabled || !('speechSynthesis' in window)) {
+        scheduleNextIfAuto(3800 / playbackSpeed);
+        return;
+      }
+
+      const utterance = new SpeechSynthesisUtterance(step.narration);
+      utterance.lang = 'zh-TW';
+      utterance.rate = playbackSpeed;
+      utterance.pitch = 1.0;
+
+      const voices = window.speechSynthesis.getVoices();
+      const zhVoice = voices.find(v => v.lang.includes('zh-TW')) || voices.find(v => v.lang.includes('zh'));
+      if (zhVoice) utterance.voice = zhVoice;
+
+      utterance.onstart = () => elSpeakingIndicator.classList.remove('hidden');
+      utterance.onend = () => {
+        elSpeakingIndicator.classList.add('hidden');
+        scheduleNextIfAuto(900);
+      };
+      utterance.onerror = () => {
+        elSpeakingIndicator.classList.add('hidden');
+        scheduleNextIfAuto(3200 / playbackSpeed);
+      };
+
+      window.speechSynthesis.speak(utterance);
+    }
+
+    function setPlayingState(playing) {
+      isPlaying = playing;
+      const playIcon = document.getElementById('playIcon');
+      const playText = document.getElementById('playText');
+
+      if (isPlaying) {
+        playIcon.className = "fa-solid fa-pause";
+        playText.textContent = "暫停播放";
+        btnPlay.classList.replace('bg-blue-600', 'bg-amber-600');
+        btnPlay.classList.replace('hover:bg-blue-700', 'hover:bg-amber-700');
+        if (currentStep === activeSteps.length - 1) {
+          renderStep(0, true);
+        } else {
+          speakStep(activeSteps[currentStep]);
+        }
+      } else {
+        playIcon.className = "fa-solid fa-play";
+        playText.textContent = "自動播放";
+        btnPlay.classList.replace('bg-amber-600', 'bg-blue-600');
+        btnPlay.classList.replace('hover:bg-amber-700', 'hover:bg-blue-700');
+        stopSpeech();
+      }
+    }
+
+    function goToStep(idx) {
+      setPlayingState(false);
+      renderStep(idx, true);
+    }
+
+    // ==========================================
+    // 7. 事件監聽綁定
+    // ==========================================
+    selectStart.addEventListener('change', () => {
+      runNewRoute(selectStart.value, selectGoal.value, true);
+    });
+
+    selectGoal.addEventListener('change', () => {
+      runNewRoute(selectStart.value, selectGoal.value, true);
+    });
+
+    btnPrev.addEventListener('click', () => {
+      if (currentStep > 0) {
+        setPlayingState(false);
+        renderStep(currentStep - 1, true);
+      }
+    });
+
+    btnNext.addEventListener('click', () => {
+      if (currentStep < activeSteps.length - 1) {
+        setPlayingState(false);
+        renderStep(currentStep + 1, true);
+      }
+    });
+
+    btnReset.addEventListener('click', () => {
+      setPlayingState(false);
+      renderStep(0, true);
+    });
+
+    btnPlay.addEventListener('click', () => {
+      setPlayingState(!isPlaying);
+    });
+
+    btnVoice.addEventListener('click', () => {
+      voiceEnabled = !voiceEnabled;
+      const voiceIcon = document.getElementById('voiceIcon');
+      const voiceText = document.getElementById('voiceText');
+      if (voiceEnabled) {
+        voiceIcon.className = "fa-solid fa-volume-high";
+        voiceText.textContent = "語音開啟";
+        btnVoice.className = "px-3 py-2 rounded-lg border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 font-bold text-sm transition flex items-center gap-1.5";
+        speakStep(activeSteps[currentStep]);
+      } else {
+        voiceIcon.className = "fa-solid fa-volume-xmark";
+        voiceText.textContent = "靜音模式";
+        btnVoice.className = "px-3 py-2 rounded-lg border border-slate-300 bg-slate-100 text-slate-600 hover:bg-slate-200 font-bold text-sm transition flex items-center gap-1.5";
+        stopSpeech();
+      }
+    });
+
+    speedSelect.addEventListener('change', (e) => {
+      playbackSpeed = parseFloat(e.target.value);
+      if (isPlaying || voiceEnabled) {
+        speakStep(activeSteps[currentStep]);
+      }
+    });
+
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.onvoiceschanged = () => {};
+    }
+
+    window.onload = () => {
+      initCodePanel();
+      runNewRoute('G', 'C', false); // 預設載入 G -> C 雙向反向導航範例
+    };
+  </script>
+</body>
+</html>

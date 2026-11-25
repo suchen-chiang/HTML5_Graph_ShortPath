@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dijkstra's 演算法互動教學動畫（ch14_1.py）</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <style>
+    body {
+      font-family: 'Noto Sans TC', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    code, pre, .mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    /* 禁止右側課本程式碼區塊被選取與複製 */
+    #codeContainer,
+    #codeContainer * {
+      user-select: none;
+      -webkit-user-select: none;
+      -moz-user-select: none;
+      -ms-user-select: none;
+    }
+    /* 當前拜訪節點呼吸光暈動畫 */
+    @keyframes pulseRing {
+      0% { transform: scale(1); opacity: 0.75; }
+      70% { transform: scale(1.42); opacity: 0; }
+      100% { transform: scale(1.42); opacity: 0; }
+    }
+    .pulse-ring {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: pulseRing 1.8s infinite ease-out;
+    }
+    /* 字典數值更新彈跳動畫 */
+    @keyframes cardPop {
+      0% { transform: scale(1); }
+      40% { transform: scale(1.08); box-shadow: 0 0 0 4px rgba(217, 119, 6, 0.35); }
+      100% { transform: scale(1); }
+    }
+    .card-updated {
+      animation: cardPop 0.65s ease-out;
+    }
+    /* 堆疊球掉入動畫 */
+    @keyframes dropIn {
+      0% { transform: translateY(-24px) scale(0.8); opacity: 0; }
+      100% { transform: translateY(0) scale(1); opacity: 1; }
+    }
+    .ball-drop {
+      animation: dropIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    /* 自訂捲軸 */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- 頂部導覽與控制列 -->
+  <header class="bg-white border-b border-slate-200 px-4 lg:px-8 py-3 shadow-sm sticky top-0 z-20">
+    <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-3">
+      <!-- 標題區 -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold text-lg shadow-sm">
+          <i class="fa-solid fa-route"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">第 14 章 14-1-3</span>
+            <span class="text-xs font-bold px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 mono">ch14_1.py</span>
+          </div>
+          <h1 class="text-lg sm:text-xl font-black text-slate-900 tracking-tight">
+            Dijkstra's 演算法（戴克斯特拉）互動教學
+          </h1>
+        </div>
+      </div>
+
+      <!-- 播放與步驟控制按鈕 -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btnReset" class="px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-bold text-sm transition flex items-center gap-1.5" title="重置到步驟 0">
+          <i class="fa-solid fa-rotate-left"></i>
+          <span class="hidden sm:inline">重置</span>
+        </button>
+        <button id="btnPrev" class="px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed text-slate-800 font-bold text-sm transition flex items-center gap-1.5">
+          <i class="fa-solid fa-backward-step"></i>
+          <span>上一步</span>
+        </button>
+        <button id="btnPlay" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-sm transition flex items-center gap-2 min-w-[116px] justify-center">
+          <i id="playIcon" class="fa-solid fa-play"></i>
+          <span id="playText">自動播放</span>
+        </button>
+        <button id="btnNext" class="px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed text-slate-800 font-bold text-sm transition flex items-center gap-1.5">
+          <span>下一步</span>
+          <i class="fa-solid fa-forward-step"></i>
+        </button>
+
+        <div class="h-6 w-[1px] bg-slate-200 mx-1 hidden md:block"></div>
+
+        <!-- 語音控制組 -->
+        <button id="btnVoice" class="px-3 py-2 rounded-lg border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 font-bold text-sm transition flex items-center gap-1.5" title="切換中文語音旁白">
+          <i id="voiceIcon" class="fa-solid fa-volume-high"></i>
+          <span id="voiceText">語音開啟</span>
+        </button>
+        <select id="speedSelect" class="px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 font-bold text-sm focus:outline-none focus:border-blue-500" title="語音與播放語速">
+          <option value="0.8">0.8x 慢速</option>
+          <option value="1.0" selected>1.0x 正常</option>
+          <option value="1.2">1.2x 快速</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- 步驟進度條 -->
+    <div class="max-w-[1600px] mx-auto mt-3 pt-2 border-t border-slate-100">
+      <div id="stepBar" class="grid grid-cols-4 sm:grid-cols-8 gap-1.5"></div>
+    </div>
+  </header>
+
+  <!-- 主內容三欄工作區 -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto p-4 lg:p-6 grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+    <!-- 左欄：課本圖形視覺化 + 狀態字典區 (7 欄) -->
+    <section class="lg:col-span-7 flex flex-col gap-5">
+
+      <!-- 1. 課本圖形拓撲與動態鬆弛視覺化 -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 flex flex-col">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <h2 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+            <span class="w-2.5 h-6 rounded-full bg-blue-600 inline-block"></span>
+            課本權重圖形（起點 A → 終點 G）
+          </h2>
+          <!-- 圖例說明 -->
+          <div class="flex flex-wrap items-center gap-3 text-xs sm:text-sm font-medium text-slate-600">
+            <span class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded-full bg-[#14532d] inline-block"></span>未拜訪</span>
+            <span class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded-full bg-[#2563eb] inline-block ring-2 ring-blue-300"></span>當前節點 (index)</span>
+            <span class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded-full bg-[#d97706] inline-block"></span>檢查鄰居 (i)</span>
+            <span class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded-full bg-[#b91c1c] inline-block"></span>已拜訪 (visited)</span>
+          </div>
+        </div>
+
+        <!-- SVG 圖形畫布 -->
+        <div class="relative w-full bg-slate-50/70 rounded-xl border border-slate-200/80 p-2 flex items-center justify-center">
+          <svg id="graphSvg" viewBox="0 0 680 355" class="w-full max-h-[345px] select-none">
+            <defs>
+              <!-- 動態探索與最短路徑箭頭定義（預設無向邊不套用箭頭） -->
+              <marker id="arrow-skip" markerWidth="10" markerHeight="10" refX="29" refY="3.5" orient="auto">
+                <path d="M0,0 L0,7 L9,3.5 z" fill="#64748b" />
+              </marker>
+              <marker id="arrow-active" markerWidth="10" markerHeight="10" refX="29" refY="3.5" orient="auto">
+                <path d="M0,0 L0,7 L9,3.5 z" fill="#d97706" />
+              </marker>
+              <marker id="arrow-success" markerWidth="10" markerHeight="10" refX="29" refY="3.5" orient="auto">
+                <path d="M0,0 L0,7 L9,3.5 z" fill="#2563eb" />
+              </marker>
+            </defs>
+            <g id="edgesLayer"></g>
+            <g id="calcBadgeLayer"></g>
+            <g id="nodesLayer"></g>
+          </svg>
+        </div>
+
+        <!-- 字幕與語音旁白解說框 -->
+        <div class="mt-4 rounded-xl bg-blue-50/80 border border-blue-200 p-4 flex items-start gap-3.5">
+          <div class="w-9 h-9 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0 mt-0.5">
+            <i class="fa-solid fa-comment-dots"></i>
+          </div>
+          <div class="flex-1">
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <span id="stepTitleBadge" class="text-sm font-black text-blue-800">步驟 0：初始化資料結構</span>
+              <span id="speakingIndicator" class="hidden text-xs font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full flex items-center gap-1">
+                <i class="fa-solid fa-wave-square animate-pulse"></i> 語音講解中...
+              </span>
+            </div>
+            <p id="narrationText" class="text-base sm:text-lg font-medium text-slate-800 leading-relaxed"></p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. 字典與串列狀態視覺化面板 -->
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-5">
+        <!-- nodes 距離字典面板 (8 欄) -->
+        <div class="md:col-span-8 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+                <span class="w-2.5 h-5 rounded-full bg-amber-500 inline-block"></span>
+                <code class="text-blue-700 font-bold">nodes</code> 距離字典（起點 A 到各點最短距離）
+              </h3>
+            </div>
+            <!-- 6 個節點 Key-Value 卡片 -->
+            <div id="nodesDictGrid" class="grid grid-cols-3 sm:grid-cols-6 gap-2.5"></div>
+          </div>
+          <!-- Python 字典即時字串表示 -->
+          <div class="mt-3 pt-2.5 border-t border-slate-100 bg-slate-900 text-slate-100 rounded-lg px-3 py-2 text-xs sm:text-sm mono overflow-x-auto whitespace-nowrap">
+            <span class="text-slate-400">nodes = </span><span id="nodesDictRaw"></span>
+          </div>
+        </div>
+
+        <!-- visited 已拜訪堆疊容器 (4 欄，仿課本直立桶狀容器) -->
+        <div class="md:col-span-4 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 flex flex-col">
+          <h3 class="text-base sm:text-lg font-bold text-slate-900 mb-2 flex items-center justify-between">
+            <span><code class="text-red-700 font-bold">visited</code> 已拜訪</span>
+            <span id="visitedCount" class="text-xs font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-600">0 / 6</span>
+          </h3>
+          <!-- 課本風格直立堆疊桶 -->
+          <div class="flex-1 flex flex-col items-center justify-end bg-slate-50 rounded-xl border border-slate-200 p-3 min-h-[140px]">
+            <div id="visitedBucket" class="w-24 border-x-4 border-b-4 border-slate-700 rounded-b-xl px-2 py-2 flex flex-col-reverse items-center gap-1.5 min-h-[115px] bg-white">
+              <!-- 已拜訪節點球動態插入 -->
+            </div>
+            <span class="text-xs font-bold text-slate-500 mt-1.5 mono">visited 串列順序</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. graph 巢狀字典結構面板 -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
+        <div class="flex items-center justify-between mb-2.5">
+          <h3 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+            <span class="w-2.5 h-5 rounded-full bg-slate-700 inline-block"></span>
+            <code class="text-blue-700 font-bold">graph</code> 巢狀字典結構（鄰接權重對照）
+          </h3>
+          <span class="text-xs text-slate-500 font-medium">查詢 <code class="bg-slate-100 px-1.5 py-0.5 rounded text-slate-800">graph[index][i]</code> 時自動高亮</span>
+        </div>
+        <div id="graphDictContainer" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 text-sm mono"></div>
+      </div>
+
+    </section>
+
+    <!-- 右欄：課本 Python 程式碼同步高亮區 + 即時變數追蹤 (5 欄) -->
+    <aside class="lg:col-span-5 flex flex-col gap-5">
+      <!-- 即時變數監控列 -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
+        <h3 class="text-sm font-bold text-slate-500 uppercase tracking-wider mb-2.5 flex items-center gap-2">
+          <i class="fa-solid fa-microchip text-blue-600"></i>
+          當前執行變數狀態（Runtime Variables）
+        </h3>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mono">
+          <div class="bg-blue-50 border border-blue-200 rounded-xl p-2.5">
+            <div class="text-xs text-blue-600 font-bold">index (當前點)</div>
+            <div id="varIndex" class="text-lg font-black text-blue-900 mt-0.5">'A'</div>
+          </div>
+          <div class="bg-amber-50 border border-amber-200 rounded-xl p-2.5">
+            <div class="text-xs text-amber-700 font-bold">i (相鄰節點)</div>
+            <div id="varNeighbor" class="text-lg font-black text-amber-900 mt-0.5">-</div>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+            <div class="text-xs text-slate-500 font-bold">new_cost</div>
+            <div id="varNewCost" class="text-lg font-black text-slate-900 mt-0.5">-</div>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+            <div class="text-xs text-slate-500 font-bold">next (下個最小)</div>
+            <div id="varNext" class="text-lg font-black text-slate-900 mt-0.5">-</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 課本 ch14_1.py 完整程式碼區 -->
+      <div class="bg-slate-900 rounded-2xl border border-slate-800 shadow-md p-4 sm:p-5 flex-1 flex flex-col overflow-hidden">
+        <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-800">
+          <div class="flex items-center gap-2">
+            <span class="w-3 h-3 rounded-full bg-red-500 inline-block"></span>
+            <span class="w-3 h-3 rounded-full bg-amber-400 inline-block"></span>
+            <span class="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span>
+            <span class="text-slate-300 font-bold text-sm mono ml-2">ch14_1.py（課本完整程式）</span>
+          </div>
+          <span class="text-xs text-slate-400">高亮行＝目前執行位置</span>
+        </div>
+        <div id="codeContainer" class="code-container overflow-y-auto pr-1 space-y-0.5 text-xs sm:text-[13.5px] leading-relaxed mono flex-1 select-none"></div>
+      </div>
+    </aside>
+
+  </main>
+
+  <script>
+    // ==========================================
+    // 1. 課本 ch14_1.py 圖形與資料定義
+    // ==========================================
+    const NODE_POS = {
+      A: { x: 85,  y: 170 },
+      C: { x: 245, y: 65  },
+      B: { x: 245, y: 275 },
+      D: { x: 435, y: 65  },
+      E: { x: 435, y: 275 },
+      G: { x: 595, y: 170 }
+    };
+
+    const NODE_ORDER = ['A', 'B', 'C', 'D', 'E', 'G'];
+
+    // 課本第 25-31 行 graph 字典
+    const GRAPH_DATA = {
+      A: { A: 0, B: 2, C: 4 },
+      B: { B: 0, C: 7, E: 6 },
+      C: { C: 0, D: 6, E: 2 },
+      D: { D: 0, E: 8, G: 4 },
+      E: { E: 0, G: 2 },
+      G: { G: 0 }
+    };
+
+    // 無向邊清單（初始繪製純無向線段，求解探索時依實際方向動態加上箭頭）
+    const EDGES = [
+      { from: 'A', to: 'C', w: 4, lx: 152, ly: 102 },
+      { from: 'A', to: 'B', w: 2, lx: 152, ly: 242 },
+      { from: 'B', to: 'C', w: 7, lx: 226, ly: 175 },
+      { from: 'B', to: 'E', w: 6, lx: 340, ly: 298 },
+      { from: 'C', to: 'D', w: 6, lx: 340, ly: 48  },
+      { from: 'C', to: 'E', w: 2, lx: 356, ly: 162 },
+      { from: 'D', to: 'E', w: 8, lx: 454, ly: 175 },
+      { from: 'D', to: 'G', w: 4, lx: 528, ly: 102 },
+      { from: 'E', to: 'G', w: 2, lx: 528, ly: 242 }
+    ];
+
+    // 課本 ch14_1.py 完整 33 行程式碼
+    const CODE_LINES = [
+      { num: 1,  text: "# ch14_1.py" },
+      { num: 2,  text: "import math" },
+      { num: 3,  text: "def dijkstra(graph, start):" },
+      { num: 4,  text: "    visited = []" },
+      { num: 5,  text: "    index = start" },
+      { num: 6,  text: "    nodes = dict((i, math.inf) for i in graph)" },
+      { num: 7,  text: "    nodes[start] = 0" },
+      { num: 8,  text: "    while len(visited) < len(graph):" },
+      { num: 9,  text: "        visited.append(index)" },
+      { num: 10, text: "        for i in graph[index]:" },
+      { num: 11, text: "            new_cost = nodes[index] + graph[index][i]" },
+      { num: 12, text: "            if new_cost < nodes[i]:" },
+      { num: 13, text: "                nodes[i] = new_cost" },
+      { num: 14, text: "" },
+      { num: 15, text: "        next = math.inf" },
+      { num: 16, text: "        for n in nodes:" },
+      { num: 17, text: "            if n in visited:" },
+      { num: 18, text: "                continue" },
+      { num: 19, text: "            if nodes[n] < next:" },
+      { num: 20, text: "                next = nodes[n]" },
+      { num: 21, text: "                index = n" },
+      { num: 22, text: "    return nodes" },
+      { num: 23, text: "" },
+      { num: 24, text: "graph = {'A': {'A': 0, 'B': 2, 'C': 4}," },
+      { num: 25, text: "         'B': {'B': 0, 'C': 7, 'E': 6}," },
+      { num: 26, text: "         'C': {'C': 0, 'D': 6, 'E': 2}," },
+      { num: 27, text: "         'D': {'D': 0, 'E': 8, 'G': 4}," },
+      { num: 28, text: "         'E': {'E': 0, 'G': 2}," },
+      { num: 29, text: "         'G': {'G': 0}" },
+      { num: 30, text: "        }" },
+      { num: 31, text: "rtn = dijkstra(graph, 'A')" },
+      { num: 32, text: "print(rtn)" }
+    ];
+
+    // ==========================================
+    // 2. 教學步驟劇本（對應課本 14-1-2 節完整推演）
+    // ==========================================
+    const STEPS = [
+      {
+        shortTitle: "0. 初始化",
+        title: "步驟 0：初始化 visited 與 nodes 字典",
+        visited: [],
+        current: "A",
+        neighbors: [],
+        activeEdges: [],
+        badges: [],
+        nodes: { A: 0, B: Infinity, C: Infinity, D: Infinity, E: Infinity, G: Infinity },
+        prevNodes: {},
+        updatedKeys: ["A"],
+        highlightLines: [4, 5, 6, 7],
+        dictHighlight: { key: "A", subKeys: [] },
+        vars: { index: "'A'", neighbor: "-", newCost: "-", next: "-" },
+        narration: "首先建立空的 visited 串列，並將 nodes 字典中所有節點的距離初始化為無限大 INF，接著將起點 A 的距離設為 0。"
+      },
+      {
+        shortTitle: "1. 拜訪 A",
+        title: "步驟 1：拜訪起點 A，鬆弛更新鄰居 B 與 C",
+        visited: ["A"],
+        current: "A",
+        neighbors: ["B", "C"],
+        activeEdges: [
+          { from: "A", to: "B", status: "success" },
+          { from: "A", to: "C", status: "success" }
+        ],
+        badges: [
+          { x: 145, y: 215, text: "0+2=2 < INF (更新!)", type: "success" },
+          { x: 145, y: 125, text: "0+4=4 < INF (更新!)", type: "success" }
+        ],
+        nodes: { A: 0, B: 2, C: 4, D: Infinity, E: Infinity, G: Infinity },
+        prevNodes: { B: "INF", C: "INF" },
+        updatedKeys: ["B", "C"],
+        highlightLines: [8, 9, 10, 11, 12, 13],
+        dictHighlight: { key: "A", subKeys: ["B", "C"] },
+        vars: { index: "'A'", neighbor: "'B', 'C'", newCost: "2, 4", next: "2 ('B')" },
+        narration: "將 A 加入 visited。檢查相鄰節點 B 與 C：到 B 的新距離 0 加 2 等於 2，小於 INF，更新 B 為 2；到 C 的新距離 0 加 4 等於 4，更新 C 為 4。"
+      },
+      {
+        shortTitle: "2. 拜訪 B",
+        title: "步驟 2：選出最小未拜訪節點 B（距離 2）",
+        visited: ["A", "B"],
+        current: "B",
+        neighbors: ["C", "E"],
+        activeEdges: [
+          { from: "B", to: "C", status: "skip" },
+          { from: "B", to: "E", status: "active" }
+        ],
+        badges: [
+          { x: 245, y: 165, text: "2+7=9 > 4 (不更新)", type: "skip" },
+          { x: 340, y: 252, text: "2+6=8 < INF (更新!)", type: "success" }
+        ],
+        nodes: { A: 0, B: 2, C: 4, D: Infinity, E: 8, G: Infinity },
+        prevNodes: { E: "INF" },
+        updatedKeys: ["E"],
+        highlightLines: [10, 11, 12, 13, 19, 20, 21],
+        dictHighlight: { key: "B", subKeys: ["C", "E"] },
+        vars: { index: "'B'", neighbor: "'C', 'E'", newCost: "9, 8", next: "4 ('C')" },
+        narration: "從未拜訪節點中找出最小值 B（距離為 2），將 B 加入 visited。檢查鄰居 C：2 加 7 等於 9，大於原本的 4，所以不更新；檢查鄰居 E：2 加 6 等於 8，小於 INF，更新 E 為 8。"
+      },
+      {
+        shortTitle: "3. 拜訪 C",
+        title: "步驟 3：選出最小未拜訪節點 C（距離 4）",
+        visited: ["A", "B", "C"],
+        current: "C",
+        neighbors: ["D", "E"],
+        activeEdges: [
+          { from: "C", to: "D", status: "active" },
+          { from: "C", to: "E", status: "active" }
+        ],
+        badges: [
+          { x: 340, y: 88,  text: "4+6=10 < INF (更新!)", type: "success" },
+          { x: 365, y: 185, text: "4+2=6 < 8 (刷新!)", type: "success" }
+        ],
+        nodes: { A: 0, B: 2, C: 4, D: 10, E: 6, G: Infinity },
+        prevNodes: { D: "INF", E: "8" },
+        updatedKeys: ["D", "E"],
+        highlightLines: [10, 11, 12, 13, 19, 20, 21],
+        dictHighlight: { key: "C", subKeys: ["D", "E"] },
+        vars: { index: "'C'", neighbor: "'D', 'E'", newCost: "10, 6", next: "6 ('E')" },
+        narration: "下一步挑選未拜訪最小值 C（距離為 4），將 C 加入 visited。對 D 而言，4 加 6 等於 10，更新 D 為 10；關鍵轉折在 E：4 加 2 等於 6，比原本的 8 更短，成功將 E 鬆弛更新為 6！"
+      },
+      {
+        shortTitle: "4. 拜訪 E",
+        title: "步驟 4：選出最小未拜訪節點 E（距離 6）",
+        visited: ["A", "B", "C", "E"],
+        current: "E",
+        neighbors: ["G"],
+        activeEdges: [
+          { from: "E", to: "G", status: "active" }
+        ],
+        badges: [
+          { x: 525, y: 215, text: "6+2=8 < INF (更新!)", type: "success" }
+        ],
+        nodes: { A: 0, B: 2, C: 4, D: 10, E: 6, G: 8 },
+        prevNodes: { G: "INF" },
+        updatedKeys: ["G"],
+        highlightLines: [10, 11, 12, 13, 19, 20, 21],
+        dictHighlight: { key: "E", subKeys: ["G"] },
+        vars: { index: "'E'", neighbor: "'G'", newCost: "8", next: "8 ('G')" },
+        narration: "未拜訪中最小值為 E（距離為 6），將 E 加入 visited。檢查相鄰節點 G：6 加 2 等於 8，小於 INF，更新終點 G 的最短距離為 8。"
+      },
+      {
+        shortTitle: "5. 拜訪 G",
+        title: "步驟 5：選出最小未拜訪節點 G（距離 8）",
+        visited: ["A", "B", "C", "E", "G"],
+        current: "G",
+        neighbors: [],
+        activeEdges: [],
+        badges: [
+          { x: 595, y: 112, text: "未拜訪相鄰節點皆無更短路徑", type: "skip" }
+        ],
+        nodes: { A: 0, B: 2, C: 4, D: 10, E: 6, G: 8 },
+        prevNodes: {},
+        updatedKeys: [],
+        highlightLines: [9, 10, 19, 20, 21],
+        dictHighlight: { key: "G", subKeys: [] },
+        vars: { index: "'G'", neighbor: "無", newCost: "-", next: "10 ('D')" },
+        narration: "未拜訪節點剩下 D（10）與 G（8），因此先挑選較小的 G 加入 visited。檢查尚未拜訪的鄰居 D（8 加 4 等於 12，大於 10），不更新，接著尋找最後一個節點 D。"
+      },
+      {
+        shortTitle: "6. 拜訪 D",
+        title: "步驟 6：拜訪最後節點 D（距離 10）",
+        visited: ["A", "B", "C", "E", "G", "D"],
+        current: "D",
+        neighbors: ["E", "G"],
+        activeEdges: [
+          { from: "D", to: "E", status: "skip" },
+          { from: "D", to: "G", status: "skip" }
+        ],
+        badges: [
+          { x: 435, y: 165, text: "10+8=18 > 6 (不更新)", type: "skip" },
+          { x: 525, y: 125, text: "10+4=14 > 8 (不更新)", type: "skip" }
+        ],
+        nodes: { A: 0, B: 2, C: 4, D: 10, E: 6, G: 8 },
+        prevNodes: {},
+        updatedKeys: [],
+        highlightLines: [9, 10, 11, 12],
+        dictHighlight: { key: "D", subKeys: ["E", "G"] },
+        vars: { index: "'D'", neighbor: "'E', 'G'", newCost: "18, 14", next: "INF (結束)" },
+        narration: "將最後一個節點 D（距離 10）加入 visited。檢查相鄰節點 E（10 加 8 等於 18，大於 6）與 G（10 加 4 等於 14，大於 8），皆不更新。"
+      },
+      {
+        shortTitle: "7. 完成輸出",
+        title: "步驟 7：演算法執行完畢，輸出 A → G 最短路徑",
+        visited: ["A", "B", "C", "E", "G", "D"],
+        current: null,
+        neighbors: [],
+        activeEdges: [
+          { from: "A", to: "C", status: "success" },
+          { from: "C", to: "E", status: "success" },
+          { from: "E", to: "G", status: "success" }
+        ],
+        badges: [
+          { x: 340, y: 334, text: "A → C → E → G 最短距離 = 8", type: "success" }
+        ],
+        nodes: { A: 0, B: 2, C: 4, D: 10, E: 6, G: 8 },
+        prevNodes: {},
+        updatedKeys: [],
+        highlightLines: [22, 31, 32],
+        dictHighlight: { key: null, subKeys: [] },
+        vars: { index: "-", neighbor: "-", newCost: "-", next: "完成" },
+        narration: "visited 長度已等於圖形節點總數 6，while 迴圈結束並回傳結果：A 為 0、B 為 2、C 為 4、D 為 10、E 為 6、G 為 8。圖中藍色箭頭標示從起點 A 到終點 G 的唯一最短路徑為 A 經 C、E 到 G，總花費為 4 加 2 加 2 等於 8。"
+      }
+    ];
+
+    // ==========================================
+    // 3. 應用程式狀態與 DOM 參考
+    // ==========================================
+    let currentStep = 0;
+    let isPlaying = false;
+    let voiceEnabled = true;
+    let playbackSpeed = 1.0;
+    let autoAdvanceTimer = null;
+
+    const elStepBar = document.getElementById('stepBar');
+    const elEdgesLayer = document.getElementById('edgesLayer');
+    const elCalcBadgeLayer = document.getElementById('calcBadgeLayer');
+    const elNodesLayer = document.getElementById('nodesLayer');
+    const elStepTitleBadge = document.getElementById('stepTitleBadge');
+    const elNarrationText = document.getElementById('narrationText');
+    const elSpeakingIndicator = document.getElementById('speakingIndicator');
+    const elNodesDictGrid = document.getElementById('nodesDictGrid');
+    const elNodesDictRaw = document.getElementById('nodesDictRaw');
+    const elVisitedBucket = document.getElementById('visitedBucket');
+    const elVisitedCount = document.getElementById('visitedCount');
+    const elGraphDictContainer = document.getElementById('graphDictContainer');
+    const elCodeContainer = document.getElementById('codeContainer');
+
+    const btnPrev = document.getElementById('btnPrev');
+    const btnNext = document.getElementById('btnNext');
+    const btnPlay = document.getElementById('btnPlay');
+    const btnReset = document.getElementById('btnReset');
+    const btnVoice = document.getElementById('btnVoice');
+    const speedSelect = document.getElementById('speedSelect');
+
+    // ==========================================
+    // 4. 初始化靜態介面骨架
+    // ==========================================
+    function initUI() {
+      // 建立步驟進度按鈕
+      elStepBar.innerHTML = STEPS.map((s, idx) => `
+        <button onclick="goToStep(${idx})" id="stepBtn-${idx}"
+          class="px-2 py-1.5 rounded-lg text-xs font-bold border transition truncate text-center">
+          ${s.shortTitle}
+        </button>
+      `).join('');
+
+      // 建立程式碼行（加入 code-line 類別與禁止選取設定）
+      elCodeContainer.innerHTML = CODE_LINES.map(line => `
+        <div id="codeLine-${line.num}" class="code-line flex items-start px-2.5 py-0.5 rounded transition-colors duration-200 select-none">
+          <span class="w-7 text-right pr-3 text-slate-500 select-none shrink-0">${line.num}</span>
+          <pre class="text-slate-200 whitespace-pre select-none">${escapeHtml(line.text)}</pre>
+        </div>
+      `).join('');
+
+      // 攔截程式碼區塊的複製、剪下、選取開始與右鍵選單事件
+      ['copy', 'cut', 'selectstart', 'contextmenu'].forEach(evtName => {
+        elCodeContainer.addEventListener(evtName, (e) => {
+          e.preventDefault();
+          return false;
+        });
+      });
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function formatDist(val) {
+      return val === Infinity ? 'INF' : val;
+    }
+
+    // ==========================================
+    // 5. 核心渲染函式
+    // ==========================================
+    function renderStep(stepIdx, shouldSpeak = true) {
+      currentStep = stepIdx;
+      const step = STEPS[stepIdx];
+
+      // 1. 更新步驟進度條與按鈕狀態
+      STEPS.forEach((_, idx) => {
+        const btn = document.getElementById(`stepBtn-${idx}`);
+        if (idx === stepIdx) {
+          btn.className = "px-2 py-1.5 rounded-lg text-xs font-black border border-blue-600 bg-blue-600 text-white shadow-sm truncate text-center";
+        } else if (idx < stepIdx) {
+          btn.className = "px-2 py-1.5 rounded-lg text-xs font-bold border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 truncate text-center";
+        } else {
+          btn.className = "px-2 py-1.5 rounded-lg text-xs font-bold border border-slate-200 bg-slate-50 text-slate-500 hover:bg-slate-100 truncate text-center";
+        }
+      });
+
+      btnPrev.disabled = stepIdx === 0;
+      btnNext.disabled = stepIdx === STEPS.length - 1;
+
+      // 2. 更新字幕解說區
+      elStepTitleBadge.textContent = step.title;
+      elNarrationText.textContent = step.narration;
+
+      // 3. 更新執行期變數卡片
+      document.getElementById('varIndex').textContent = step.vars.index;
+      document.getElementById('varNeighbor').textContent = step.vars.neighbor;
+      document.getElementById('varNewCost').textContent = step.vars.newCost;
+      document.getElementById('varNext').textContent = step.vars.next;
+
+      // 4. 高亮程式碼行
+      CODE_LINES.forEach(line => {
+        const lineEl = document.getElementById(`codeLine-${line.num}`);
+        if (step.highlightLines.includes(line.num)) {
+          lineEl.className = "code-line flex items-start px-2.5 py-0.5 rounded bg-blue-600/30 border-l-4 border-amber-400 transition-colors duration-200 select-none";
+          lineEl.querySelector('pre').className = "text-white font-bold whitespace-pre select-none";
+        } else {
+          lineEl.className = "code-line flex items-start px-2.5 py-0.5 rounded border-l-4 border-transparent transition-colors duration-200 select-none";
+          lineEl.querySelector('pre').className = "text-slate-300 whitespace-pre select-none";
+        }
+      });
+
+      // 5. 渲染 SVG 圖形（邊、計算氣泡、節點）
+      renderGraphSvg(step);
+
+      // 6. 渲染 nodes 距離字典卡片
+      renderNodesDict(step);
+
+      // 7. 渲染 visited 直立堆疊容器
+      renderVisitedBucket(step);
+
+      // 8. 渲染 graph 巢狀字典結構
+      renderGraphDict(step);
+
+      // 9. 觸發語音旁白或自動播放計時
+      if (shouldSpeak) {
+        speakStep(step);
+      }
+    }
+
+    function renderGraphSvg(step) {
+      // 繪製邊線與權重（預設無向邊不顯示箭頭，僅在探索/完成階段動態加上方向箭頭）
+      elEdgesLayer.innerHTML = EDGES.map(edge => {
+        // 支援雙向比對，確保任何探索方向（含反向）都能正確繪製箭頭
+        const activeObj = step.activeEdges.find(
+          e => (e.from === edge.from && e.to === edge.to) || (e.from === edge.to && e.to === edge.from)
+        );
+
+        const startId = activeObj ? activeObj.from : edge.from;
+        const endId = activeObj ? activeObj.to : edge.to;
+        const p1 = NODE_POS[startId];
+        const p2 = NODE_POS[endId];
+
+        let stroke = "#94a3b8";
+        let width = 3;
+        let markerAttr = ""; // 預設無向邊無箭頭
+        let labelColor = "#475569";
+        let labelBg = "#ffffff";
+
+        if (activeObj) {
+          if (activeObj.status === "success") {
+            stroke = "#2563eb";
+            width = 5;
+            markerAttr = 'marker-end="url(#arrow-success)"';
+            labelColor = "#1d4ed8";
+            labelBg = "#eff6ff";
+          } else if (activeObj.status === "skip") {
+            stroke = "#64748b";
+            width = 4;
+            markerAttr = 'marker-end="url(#arrow-skip)"';
+            labelColor = "#334155";
+            labelBg = "#f1f5f9";
+          } else {
+            stroke = "#d97706";
+            width = 4.5;
+            markerAttr = 'marker-end="url(#arrow-active)"';
+            labelColor = "#b45309";
+            labelBg = "#fffbeb";
+          }
+        }
+
+        return `
+          <g>
+            <line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}"
+                  stroke="${stroke}" stroke-width="${width}" ${markerAttr} />
+            <rect x="${edge.lx - 13}" y="${edge.ly - 13}" width="26" height="24" rx="6"
+                  fill="${labelBg}" stroke="${activeObj ? stroke : '#cbd5e1'}" stroke-width="1.5" />
+            <text x="${edge.lx}" y="${edge.ly + 5}" fill="${labelColor}"
+                  font-size="16" font-weight="800" text-anchor="middle">${edge.w}</text>
+          </g>
+        `;
+      }).join('');
+
+      // 繪製計算過程提示氣泡
+      elCalcBadgeLayer.innerHTML = step.badges.map(b => {
+        const isSuccess = b.type === "success";
+        const bg = isSuccess ? "#1e40af" : "#475569";
+        const border = isSuccess ? "#93c5fd" : "#cbd5e1";
+        const w = b.text.length * 11 + 24;
+        return `
+          <g>
+            <rect x="${b.x - w / 2}" y="${b.y - 15}" width="${w}" height="28" rx="8"
+                  fill="${bg}" stroke="${border}" stroke-width="1.5" />
+            <text x="${b.x}" y="${b.y + 4}" fill="#ffffff"
+                  font-size="13.5" font-weight="700" text-anchor="middle">${b.text}</text>
+          </g>
+        `;
+      }).join('');
+
+      // 繪製節點與即時距離標籤
+      elNodesLayer.innerHTML = NODE_ORDER.map(id => {
+        const pos = NODE_POS[id];
+        const isCurrent = step.current === id;
+        const isNeighbor = step.neighbors.includes(id);
+        const isVisited = step.visited.includes(id);
+
+        let fill = "#14532d"; // 課本深綠色（未拜訪）
+        let stroke = "#ffffff";
+        if (isCurrent) {
+          fill = "#2563eb";   // 亮藍色（當前拜訪）
+          stroke = "#93c5fd";
+        } else if (isNeighbor) {
+          fill = "#d97706";   // 琥珀橘（正在檢查的鄰居）
+          stroke = "#fde68a";
+        } else if (isVisited) {
+          fill = "#b91c1c";   // 課本磚紅色（已拜訪）
+          stroke = "#fecaca";
+        }
+
+        const distVal = formatDist(step.nodes[id]);
+        const distBg = step.updatedKeys.includes(id) ? "#d97706" : "#0f172a";
+
+        return `
+          <g>
+            ${isCurrent ? `<circle cx="${pos.x}" cy="${pos.y}" r="27" fill="none" stroke="#2563eb" stroke-width="4" class="pulse-ring" />` : ''}
+            <circle cx="${pos.x}" cy="${pos.y}" r="25" fill="${fill}" stroke="${stroke}" stroke-width="3" />
+            <text x="${pos.x}" y="${pos.y + 7}" fill="#ffffff" font-size="20" font-weight="900" text-anchor="middle">${id}</text>
+            <!-- 節點上方距離膠囊 -->
+            <rect x="${pos.x - 24}" y="${pos.y - 48}" width="48" height="20" rx="6" fill="${distBg}" />
+            <text x="${pos.x}" y="${pos.y - 34}" fill="#ffffff" font-size="12.5" font-weight="700" text-anchor="middle" class="mono">${distVal}</text>
+          </g>
+        `;
+      }).join('');
+    }
+
+    function renderNodesDict(step) {
+      elNodesDictGrid.innerHTML = NODE_ORDER.map(key => {
+        const val = formatDist(step.nodes[key]);
+        const isUpdated = step.updatedKeys.includes(key);
+        const prevVal = step.prevNodes[key];
+        const isVisited = step.visited.includes(key);
+
+        let cardStyle = "border-slate-200 bg-slate-50";
+        let valStyle = "text-slate-900";
+        if (isUpdated) {
+          cardStyle = "border-amber-500 bg-amber-50 card-updated";
+          valStyle = "text-amber-700";
+        } else if (isVisited) {
+          cardStyle = "border-red-200 bg-red-50/40";
+          valStyle = "text-red-800";
+        }
+
+        return `
+          <div class="rounded-xl border-2 ${cardStyle} p-2.5 text-center transition-all">
+            <div class="text-xs font-bold text-slate-500 mono">'${key}'</div>
+            <div class="text-xl font-black ${valStyle} mono mt-0.5">${val}</div>
+            <div class="h-4 mt-0.5 flex items-center justify-center">
+              ${isUpdated && prevVal !== undefined
+                ? `<span class="text-[11px] font-bold px-1.5 py-0.2 rounded bg-amber-200/80 text-amber-900 mono">${prevVal}→${val}</span>`
+                : isVisited
+                  ? `<span class="text-[11px] font-bold text-red-600">已拜訪</span>`
+                  : `<span class="text-[11px] text-slate-400">待探索</span>`
+              }
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // 組合 Python 字典字串
+      const rawPairs = NODE_ORDER.map(k => `'${k}': ${formatDist(step.nodes[k])}`).join(', ');
+      elNodesDictRaw.textContent = `{${rawPairs}}`;
+    }
+
+    function renderVisitedBucket(step) {
+      elVisitedCount.textContent = `${step.visited.length} / 6`;
+      elVisitedBucket.innerHTML = step.visited.map((nodeId, idx) => {
+        const isLatest = idx === step.visited.length - 1;
+        return `
+          <div class="w-10 h-10 rounded-full bg-[#b91c1c] text-white font-black text-base flex items-center justify-center shadow-sm ${isLatest ? 'ball-drop ring-2 ring-amber-400' : ''}">
+            ${nodeId}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderGraphDict(step) {
+      elGraphDictContainer.innerHTML = NODE_ORDER.map(key => {
+        const isMainActive = step.dictHighlight.key === key;
+        const innerEntries = Object.entries(GRAPH_DATA[key]).map(([subK, w]) => {
+          const isSubActive = isMainActive && step.dictHighlight.subKeys.includes(subK);
+          return `<span class="${isSubActive ? 'bg-amber-300 text-slate-950 font-black px-1 rounded' : ''}">'${subK}':${w}</span>`;
+        }).join(', ');
+
+        return `
+          <div class="px-3 py-2 rounded-xl border transition-colors ${isMainActive ? 'bg-blue-50 border-blue-500 text-blue-950 font-bold shadow-xs' : 'bg-slate-50 border-slate-200 text-slate-700'}">
+            <span class="${isMainActive ? 'text-blue-700 font-black' : 'text-slate-900 font-bold'}">'${key}'</span>: {${innerEntries}}
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ==========================================
+    // 6. 中文語音合成（Web Speech API）與自動播放控制
+    // ==========================================
+    function stopSpeech() {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+      elSpeakingIndicator.classList.add('hidden');
+      if (autoAdvanceTimer) {
+        clearTimeout(autoAdvanceTimer);
+        autoAdvanceTimer = null;
+      }
+    }
+
+    function speakStep(step) {
+      stopSpeech();
+
+      const scheduleNextIfAuto = (delayMs) => {
+        if (!isPlaying) return;
+        if (currentStep < STEPS.length - 1) {
+          autoAdvanceTimer = setTimeout(() => {
+            if (isPlaying) renderStep(currentStep + 1, true);
+          }, delayMs);
+        } else {
+          setPlayingState(false);
+        }
+      };
+
+      if (!voiceEnabled || !('speechSynthesis' in window)) {
+        scheduleNextIfAuto(3800 / playbackSpeed);
+        return;
+      }
+
+      const utterance = new SpeechSynthesisUtterance(step.narration);
+      utterance.lang = 'zh-TW';
+      utterance.rate = playbackSpeed;
+      utterance.pitch = 1.0;
+
+      // 優先挑選台灣繁體中文語音
+      const voices = window.speechSynthesis.getVoices();
+      const zhVoice = voices.find(v => v.lang.includes('zh-TW')) || voices.find(v => v.lang.includes('zh'));
+      if (zhVoice) utterance.voice = zhVoice;
+
+      utterance.onstart = () => {
+        elSpeakingIndicator.classList.remove('hidden');
+      };
+
+      utterance.onend = () => {
+        elSpeakingIndicator.classList.add('hidden');
+        scheduleNextIfAuto(900);
+      };
+
+      utterance.onerror = () => {
+        elSpeakingIndicator.classList.add('hidden');
+        scheduleNextIfAuto(3200 / playbackSpeed);
+      };
+
+      window.speechSynthesis.speak(utterance);
+    }
+
+    function setPlayingState(playing) {
+      isPlaying = playing;
+      const playIcon = document.getElementById('playIcon');
+      const playText = document.getElementById('playText');
+
+      if (isPlaying) {
+        playIcon.className = "fa-solid fa-pause";
+        playText.textContent = "暫停播放";
+        btnPlay.classList.replace('bg-blue-600', 'bg-amber-600');
+        btnPlay.classList.replace('hover:bg-blue-700', 'hover:bg-amber-700');
+        if (currentStep === STEPS.length - 1) {
+          renderStep(0, true);
+        } else {
+          speakStep(STEPS[currentStep]);
+        }
+      } else {
+        playIcon.className = "fa-solid fa-play";
+        playText.textContent = "自動播放";
+        btnPlay.classList.replace('bg-amber-600', 'bg-blue-600');
+        btnPlay.classList.replace('hover:bg-amber-700', 'hover:bg-blue-700');
+        stopSpeech();
+      }
+    }
+
+    function goToStep(idx) {
+      setPlayingState(false);
+      renderStep(idx, true);
+    }
+
+    // ==========================================
+    // 7. 事件監聽綁定
+    // ==========================================
+    btnPrev.addEventListener('click', () => {
+      if (currentStep > 0) {
+        setPlayingState(false);
+        renderStep(currentStep - 1, true);
+      }
+    });
+
+    btnNext.addEventListener('click', () => {
+      if (currentStep < STEPS.length - 1) {
+        setPlayingState(false);
+        renderStep(currentStep + 1, true);
+      }
+    });
+
+    btnReset.addEventListener('click', () => {
+      setPlayingState(false);
+      renderStep(0, true);
+    });
+
+    btnPlay.addEventListener('click', () => {
+      setPlayingState(!isPlaying);
+    });
+
+    btnVoice.addEventListener('click', () => {
+      voiceEnabled = !voiceEnabled;
+      const voiceIcon = document.getElementById('voiceIcon');
+      const voiceText = document.getElementById('voiceText');
+      if (voiceEnabled) {
+        voiceIcon.className = "fa-solid fa-volume-high";
+        voiceText.textContent = "語音開啟";
+        btnVoice.className = "px-3 py-2 rounded-lg border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 font-bold text-sm transition flex items-center gap-1.5";
+        speakStep(STEPS[currentStep]);
+      } else {
+        voiceIcon.className = "fa-solid fa-volume-xmark";
+        voiceText.textContent = "靜音模式";
+        btnVoice.className = "px-3 py-2 rounded-lg border border-slate-300 bg-slate-100 text-slate-600 hover:bg-slate-200 font-bold text-sm transition flex items-center gap-1.5";
+        stopSpeech();
+      }
+    });
+
+    speedSelect.addEventListener('change', (e) => {
+      playbackSpeed = parseFloat(e.target.value);
+      if (isPlaying || voiceEnabled) {
+        speakStep(STEPS[currentStep]);
+      }
+    });
+
+    // 預載語音清單並啟動初始畫面
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.onvoiceschanged = () => {};
+    }
+    window.onload = () => {
+      initUI();
+      renderStep(0, false); // 初次載入靜音渲染，點擊播放或下一步後啟動語音
+    };
+  </script>
+</body>
+</html>

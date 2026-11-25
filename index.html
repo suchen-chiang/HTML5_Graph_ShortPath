@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>圖形理論之最短路徑演算法互動教學 — Shortest Path</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --code-bg: #0b1120; --border: #334155;
+    --text: #f8fafc; --muted: #94a3b8; --cyan: #38bdf8; --amber: #fbbf24;
+    --green: #34d399; --rose: #fb7185; --purple: #c084fc;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Microsoft JhengHei", sans-serif; background: var(--bg); color: var(--text);
+    padding: 28px 24px; min-height: 100vh; max-width: 1100px; margin: 0 auto;
+    display: flex; flex-direction: column; gap: 22px;
+  }
+  header { background: var(--panel); padding: 22px 28px; border-radius: 14px; border: 1px solid var(--border); }
+  .home { display: inline-block; color: var(--cyan); text-decoration: none; font-size: 14px; margin-bottom: 10px; }
+  .home:hover { text-decoration: underline; }
+  header h1 { font-size: 30px; color: var(--cyan); margin-bottom: 8px; }
+  header p { font-size: 16px; color: var(--muted); line-height: 1.7; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+    padding: 20px 22px; display: flex; flex-direction: column; gap: 12px;
+    transition: 0.18s; text-decoration: none; color: inherit;
+  }
+  .card:hover { transform: translateY(-4px); border-color: var(--cyan); box-shadow: 0 8px 24px rgba(56,189,248,0.15); }
+  .num { font-size: 13px; color: var(--muted); font-family: Consolas, monospace; }
+  .card h2 { font-size: 22px; color: var(--cyan); }
+  .card .en { font-size: 14px; color: var(--purple); font-family: Consolas, monospace; }
+  .card .desc { font-size: 14px; color: var(--muted); line-height: 1.6; }
+  .tags { display: flex; gap: 8px; flex-wrap: wrap; margin-top: auto; }
+  .tag { font-size: 13px; background: var(--code-bg); border: 1px solid var(--border); border-radius: 7px; padding: 5px 10px; color: var(--amber); font-family: Consolas, monospace; }
+  .btn { display: inline-block; margin-top: 4px; background: var(--cyan); color: #0f172a; font-weight: bold; border-radius: 8px; padding: 8px 14px; text-align: center; }
+  footer { text-align: center; color: var(--muted); font-size: 14px; padding: 8px; }
+</style>
+</head>
+<body>
+  <header>
+    <a class="home" href="https://suchen-chiang.github.io/HTML5_Algorithms/">← 返回總頁（演算法互動教學系列）</a>
+    <h1>🗺️ 圖形理論之最短路徑演算法互動教學</h1>
+    <p>第 14 章「圖形理論之最短路徑演算法」逐步動畫：從 Dijkstra 演算法的松弛（relax）過程出發，進階到 GPS 導航實例——搭配優先佇列（heapq）與雙向無向圖，看演算法如何找出兩地之間的最短路徑。</p>
+  </header>
+
+  <main class="grid">
+    <a class="card" href="ch14_dijkstra_s.html">
+      <span class="num">01</span>
+      <h2>戴克斯特拉演算法</h2>
+      <span class="en">Dijkstra's Algorithm</span>
+      <span class="desc">逐步動畫演示 dist / visited 與松弛過程，搭配 ch14_1.py 程式碼對照。</span>
+      <div class="tags"><span class="tag">單源最短路徑</span><span class="tag">松弛 relax</span></div>
+      <span class="btn">開始演示 →</span>
+    </a>
+
+    <a class="card" href="ch14_1_1_GPS.html">
+      <span class="num">02</span>
+      <h2>GPS 導航實例</h2>
+      <span class="en">GPS Navigation (ch14_1_1.py)</span>
+      <span class="desc">14-1-5 導航應用：把地圖抽象成加權圖，用 Dijkstra 找出最短路線。</span>
+      <div class="tags"><span class="tag">加權圖</span><span class="tag">路徑追蹤</span></div>
+      <span class="btn">開始演示 →</span>
+    </a>
+
+    <a class="card" href="ch14_1_1_GPS_undirected_py.html">
+      <span class="num">03</span>
+      <h2>GPS 導航：無向圖 + heapq</h2>
+      <span class="en">Undirected Graph &amp; heapq</span>
+      <span class="desc">雙向無向圖搭配 heapq 優先佇列的完整 Python 版本，理解優先佇列如何加速取最小值。</span>
+      <div class="tags"><span class="tag">無向圖</span><span class="tag">heapq</span><span class="tag">優先佇列</span></div>
+      <span class="btn">開始演示 →</span>
+    </a>
+  </main>
+
+  <footer>HTML5 互動教學 · 以 GitHub Pages 架設</footer>
+</body>
+</html>
