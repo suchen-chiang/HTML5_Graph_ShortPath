@@ -42,7 +42,7 @@
   <header>
     <a class="home" href="https://suchen-chiang.github.io/HTML5_Algorithms/">← 返回總頁（演算法互動教學系列）</a>
     <h1>🗺️ 圖形理論之最短路徑演算法互動教學</h1>
-    <p>第 14 章「圖形理論之最短路徑演算法」逐步動畫：從 Dijkstra 演算法的松弛（relax）過程出發，進階到 GPS 導航實例——搭配優先佇列（heapq）與雙向無向圖，看演算法如何找出兩地之間的最短路徑。</p>
+    <p>第 14 章「圖形理論之最短路徑演算法」逐步動畫：從 Dijkstra 演算法的松弛（relax）過程出發，進階到 Bellman-Ford 的負權重鬆弛推演，最後以 GPS 導航實例——搭配優先佇列（heapq）與雙向無向圖，看演算法如何找出兩地之間的最短路徑。</p>
   </header>
 
   <main class="grid">
@@ -55,8 +55,17 @@
       <span class="btn">開始演示 →</span>
     </a>
 
-    <a class="card" href="ch14_1_1_GPS.html">
+    <a class="card" href="ch14_2_ch14_4_bellman_ford.html">
       <span class="num">02</span>
+      <h2>貝爾曼-福特演算法</h2>
+      <span class="en">Bellman-Ford (ch14_2 ~ ch14_4)</span>
+      <span class="desc">課本三支程式 ch14_2～ch14_4 逐步鬆弛推演動畫，理解負權重邊的最短路徑與負環偵測。</span>
+      <div class="tags"><span class="tag">負權重</span><span class="tag">鬆弛 relax</span><span class="tag">負環偵測</span></div>
+      <span class="btn">開始演示 →</span>
+    </a>
+
+    <a class="card" href="ch14_1_1_GPS.html">
+      <span class="num">03</span>
       <h2>GPS 導航實例</h2>
       <span class="en">GPS Navigation (ch14_1_1.py)</span>
       <span class="desc">14-1-5 導航應用：把地圖抽象成加權圖，用 Dijkstra 找出最短路線。</span>
@@ -65,7 +74,7 @@
     </a>
 
     <a class="card" href="ch14_1_1_GPS_undirected_py.html">
-      <span class="num">03</span>
+      <span class="num">04</span>
       <h2>GPS 導航：無向圖 + heapq</h2>
       <span class="en">Undirected Graph &amp; heapq</span>
       <span class="desc">雙向無向圖搭配 heapq 優先佇列的完整 Python 版本，理解優先佇列如何加速取最小值。</span>
