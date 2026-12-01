@@ -1,0 +1,1457 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bellman-Ford 演算法實務應用互動動畫（ch14_5 & ch14_6）</title>
+  <style>
+    :root {
+      --bg-page: #f8fafc;
+      --bg-card: #ffffff;
+      --bg-subtle: #f1f5f9;
+      --border-slate: #cbd5e1;
+      --text-main: #0f172a;
+      --text-sub: #334155;
+      --text-muted: #64748b;
+      --primary-blue: #2563eb;
+      --primary-blue-light: #eff6ff;
+      --primary-blue-border: #93c5fd;
+      --amber: #d97706;
+      --amber-light: #fffbeb;
+      --amber-border: #fcd34d;
+      --emerald: #059669;
+      --emerald-light: #ecfdf5;
+      --code-bg: #0f172a;
+      --code-text: #e2e8f0;
+      --code-active: rgba(37, 99, 235, 0.35);
+      --code-active-amber: rgba(217, 119, 6, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+      background-color: var(--bg-page);
+      color: var(--text-main);
+      line-height: 1.5;
+      padding-bottom: 40px;
+    }
+
+    code, pre, .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+
+    /* Header & Top Navigation */
+    .header {
+      background: var(--bg-card);
+      border-bottom: 1px solid var(--border-slate);
+      padding: 18px 24px;
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+
+    .header-inner {
+      max-width: 1380px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .title-group h1 {
+      font-size: 1.35rem;
+      font-weight: 800;
+      color: var(--text-main);
+      letter-spacing: -0.01em;
+    }
+
+    .title-group p {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    /* Mode Switcher Tabs */
+    .tab-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      background: var(--bg-subtle);
+      padding: 6px;
+      border-radius: 12px;
+      border: 1px solid var(--border-slate);
+    }
+
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-sub);
+      font-size: 0.95rem;
+      font-weight: 700;
+      padding: 10px 18px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .tab-btn:hover {
+      color: var(--text-main);
+      background: rgba(255, 255, 255, 0.6);
+    }
+
+    .tab-btn.active {
+      background: var(--primary-blue);
+      color: #ffffff;
+      box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25);
+    }
+
+    .tab-btn.active.amber-mode {
+      background: var(--amber);
+      box-shadow: 0 2px 6px rgba(217, 119, 6, 0.25);
+    }
+
+    /* Main Container */
+    .container {
+      max-width: 1380px;
+      margin: 20px auto 0;
+      padding: 0 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* Playback Control Bar */
+    .control-bar {
+      background: var(--bg-card);
+      border: 1px solid var(--border-slate);
+      border-radius: 14px;
+      padding: 14px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .ctrl-btn {
+      background: var(--bg-card);
+      border: 1px solid var(--border-slate);
+      color: var(--text-main);
+      font-size: 0.92rem;
+      font-weight: 700;
+      padding: 9px 15px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .ctrl-btn:hover:not(:disabled) {
+      background: var(--bg-subtle);
+      border-color: #94a3b8;
+    }
+
+    .ctrl-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .ctrl-btn.primary {
+      background: var(--primary-blue);
+      border-color: var(--primary-blue);
+      color: #ffffff;
+    }
+
+    .ctrl-btn.primary:hover:not(:disabled) {
+      background: #1d4ed8;
+    }
+
+    .ctrl-btn.voice-on {
+      background: var(--emerald-light);
+      border-color: var(--emerald);
+      color: var(--emerald);
+    }
+
+    .speed-select {
+      padding: 8px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border-slate);
+      background: var(--bg-card);
+      color: var(--text-main);
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .step-indicator {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--text-sub);
+    }
+
+    .progress-track {
+      width: 150px;
+      height: 8px;
+      background: var(--bg-subtle);
+      border-radius: 99px;
+      overflow: hidden;
+      border: 1px solid var(--border-slate);
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: var(--primary-blue);
+      width: 0%;
+      transition: width 0.25s ease;
+    }
+
+    /* Grid Layout */
+    .workspace-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 1040px) {
+      .workspace-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .left-col, .right-col {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-slate);
+      border-radius: 14px;
+      padding: 20px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+    }
+
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--bg-subtle);
+    }
+
+    .card-title {
+      font-size: 1.08rem;
+      font-weight: 800;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .badge {
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 99px;
+      background: var(--primary-blue-light);
+      color: var(--primary-blue);
+      border: 1px solid var(--primary-blue-border);
+    }
+
+    .badge.amber {
+      background: var(--amber-light);
+      color: var(--amber);
+      border-color: var(--amber-border);
+    }
+
+    /* Math Bridge Toggle */
+    .math-toggle-group {
+      display: inline-flex;
+      background: var(--bg-subtle);
+      padding: 4px;
+      border-radius: 8px;
+      border: 1px solid var(--border-slate);
+    }
+
+    .math-toggle-btn {
+      border: none;
+      background: transparent;
+      padding: 5px 12px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--text-sub);
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .math-toggle-btn.active {
+      background: var(--bg-card);
+      color: var(--primary-blue);
+      box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+    }
+
+    /* SVG Canvas Area */
+    .svg-stage {
+      width: 100%;
+      background: #fcfdff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    svg {
+      width: 100%;
+      height: auto;
+      display: block;
+      user-select: none;
+    }
+
+    .edge-path {
+      transition: stroke 0.25s ease, stroke-width 0.25s ease, opacity 0.25s ease;
+    }
+
+    .edge-label-bg {
+      transition: fill 0.25s ease, stroke 0.25s ease;
+    }
+
+    /* Step Explanation & Math Box */
+    .narration-box {
+      background: var(--primary-blue-light);
+      border: 1px solid var(--primary-blue-border);
+      border-radius: 12px;
+      padding: 16px 18px;
+      transition: all 0.25s ease;
+    }
+
+    .narration-box.amber-alert {
+      background: var(--amber-light);
+      border-color: var(--amber);
+    }
+
+    .narration-step-tag {
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: var(--primary-blue);
+      text-transform: uppercase;
+      margin-bottom: 4px;
+      display: block;
+    }
+
+    .narration-box.amber-alert .narration-step-tag {
+      color: var(--amber);
+    }
+
+    .narration-text {
+      font-size: 1.02rem;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    .formula-box {
+      margin-top: 10px;
+      padding: 10px 14px;
+      background: #ffffff;
+      border-radius: 8px;
+      border: 1px dashed #94a3b8;
+      font-size: 0.92rem;
+      color: var(--text-sub);
+    }
+
+    /* Distance Array Table */
+    .dist-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.92rem;
+      margin-top: 4px;
+    }
+
+    .dist-table th {
+      background: var(--bg-subtle);
+      color: var(--text-sub);
+      font-weight: 700;
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border-slate);
+    }
+
+    .dist-table td {
+      padding: 10px 12px;
+      border-bottom: 1px solid #e2e8f0;
+      color: var(--text-main);
+    }
+
+    .dist-table tr.row-updated {
+      background: var(--primary-blue-light);
+      font-weight: 700;
+    }
+
+    .dist-table tr.row-critical {
+      background: var(--amber-light);
+      font-weight: 700;
+    }
+
+    /* Math Conversion Reference Table */
+    .ref-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.86rem;
+    }
+
+    .ref-table th, .ref-table td {
+      padding: 8px 10px;
+      border-bottom: 1px solid #e2e8f0;
+      text-align: left;
+    }
+
+    .ref-table th {
+      background: var(--bg-subtle);
+      color: var(--text-sub);
+      font-weight: 700;
+    }
+
+    .ref-table tr.active-edge-row {
+      background: var(--primary-blue-light);
+      font-weight: 700;
+    }
+
+    .ref-table tr.cycle-edge-row {
+      background: var(--amber-light);
+      font-weight: 700;
+    }
+
+    /* Python Code Trace Panel */
+    .code-container {
+      background: var(--code-bg);
+      color: var(--code-text);
+      border-radius: 12px;
+      padding: 14px 0;
+      overflow-x: auto;
+      font-size: 0.86rem;
+      line-height: 1.55;
+    }
+
+    .code-line {
+      display: flex;
+      padding: 1px 16px;
+      border-left: 4px solid transparent;
+      transition: background-color 0.2s ease;
+      white-space: pre;
+    }
+
+    .code-line.highlight {
+      background: var(--code-active);
+      border-left-color: #60a5fa;
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    .code-line.highlight-amber {
+      background: var(--code-active-amber);
+      border-left-color: #fbbf24;
+      color: #fef3c7;
+      font-weight: 600;
+    }
+
+    .line-num {
+      color: #64748b;
+      width: 32px;
+      flex-shrink: 0;
+      user-select: none;
+    }
+
+    /* Final Summary Banner */
+    .result-banner {
+      display: none;
+      margin-top: 14px;
+      padding: 16px 18px;
+      border-radius: 12px;
+      background: var(--amber-light);
+      border: 2px solid var(--amber);
+      color: #78350f;
+    }
+
+    .result-banner.visible {
+      display: block;
+      animation: fadeIn 0.35s ease;
+    }
+
+    .result-banner h4 {
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: #92400e;
+      margin-bottom: 6px;
+    }
+
+    .result-banner p {
+      font-size: 0.94rem;
+      line-height: 1.55;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Header & Scenario Tabs -->
+  <header class="header">
+    <div class="header-inner">
+      <div class="title-group">
+        <h1>Bellman-Ford 演算法實務應用視覺化教學</h1>
+        <p>第 14 章｜從「外匯無風險套利檢測」到「專案管理關鍵路徑計算」</p>
+      </div>
+      <div class="tab-bar" role="tablist">
+        <button id="tab-fx" class="tab-btn active" onclick="switchMode('fx')" role="tab">
+          <span>💱</span> 情境一：ch14_5.py 外匯套利檢測
+        </button>
+        <button id="tab-pm" class="tab-btn" onclick="switchMode('pm')" role="tab">
+          <span>📅</span> 情境二：ch14_6.py 專案關鍵路徑
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Playback Controls -->
+    <section class="control-bar">
+      <div class="btn-group">
+        <button id="btn-prev" class="ctrl-btn" onclick="prevStep()">◀ 上一步</button>
+        <button id="btn-play" class="ctrl-btn primary" onclick="togglePlay()">▶ 自動播放</button>
+        <button id="btn-next" class="ctrl-btn" onclick="nextStep()">下一步 ▶</button>
+        <button id="btn-reset" class="ctrl-btn" onclick="resetSim()">↺ 重置</button>
+      </div>
+
+      <div class="btn-group">
+        <label for="speed-select" style="font-size:0.88rem;font-weight:700;color:var(--text-sub);">播放速度：</label>
+        <select id="speed-select" class="speed-select" onchange="updateSpeed()">
+          <option value="2400">慢速 (2.4s)</option>
+          <option value="1500" selected>標準 (1.5s)</option>
+          <option value="850">快速 (0.85s)</option>
+        </select>
+        <button id="btn-voice" class="ctrl-btn" onclick="toggleVoice()">🔇 語音旁白：關</button>
+      </div>
+
+      <div class="step-indicator">
+        <span id="step-counter">步驟 1 / 19</span>
+        <div class="progress-track">
+          <div id="progress-fill" class="progress-fill"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Two-Column Workspace -->
+    <div class="workspace-grid">
+      <!-- Left Column: Interactive Graph + Step Narration + Math Bridge -->
+      <div class="left-col">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">
+              <span id="graph-title">外匯兌換有向圖（USD / EUR / JPY）</span>
+              <span id="round-badge" class="badge">初始化階段</span>
+            </div>
+            <!-- Math Bridge Toggle (Shown in FX mode, adapted in PM mode) -->
+            <div id="math-toggle-wrapper" class="math-toggle-group">
+              <button id="btn-show-log" class="math-toggle-btn active" onclick="setLabelMode('weight')">演算法權重 (加法)</button>
+              <button id="btn-show-raw" class="math-toggle-btn" onclick="setLabelMode('raw')">原始數值 (匯率/工期)</button>
+            </div>
+          </div>
+
+          <div class="svg-stage">
+            <svg id="graph-svg" viewBox="0 0 680 410" xmlns="http://www.w3.org/2000/svg"></svg>
+          </div>
+
+          <!-- Live Narration & Formula -->
+          <div id="narration-box" class="narration-box" style="margin-top:16px;">
+            <span id="narration-tag" class="narration-step-tag">初始化</span>
+            <div id="narration-text" class="narration-text">載入中...</div>
+            <div id="formula-box" class="formula-box mono">dist = [0, inf, inf]</div>
+          </div>
+
+          <!-- Final Result Conversion Banner -->
+          <div id="result-banner" class="result-banner">
+            <h4 id="result-banner-title">套利檢測結果</h4>
+            <p id="result-banner-body"></p>
+          </div>
+        </div>
+
+        <!-- Math Transformation Reference Card -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title" id="ref-card-title">數學轉換對照表：匯率乘法 → 負對數加法</div>
+            <span class="badge" id="ref-card-badge">w = -ln(匯率)</span>
+          </div>
+          <div style="overflow-x:auto;">
+            <table class="ref-table" id="ref-table"></table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: Live Distance Table + Python Code Trace -->
+      <div class="right-col">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title" id="dist-card-title">節點最短距離陣列 dist[] 即時狀態</div>
+            <span class="badge" id="dist-card-badge">起點：USD (0)</span>
+          </div>
+          <table class="dist-table" id="dist-table"></table>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title" id="code-card-title">Python 程式碼即時追蹤（ch14_5.py）</div>
+            <span class="badge" id="code-line-badge">第 14–15 行</span>
+          </div>
+          <div id="code-container" class="code-container mono"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. DATA & SCENARIO DEFINITIONS (ch14_5.py & ch14_6.py)
+    // =========================================================================
+
+    const FX_CODE = [
+      "import math",
+      "def bellman_ford(graph, num_vertices, start):",
+      "    dist = [float('inf')] * num_vertices",
+      "    dist[start] = 0",
+      "    # 進行 |V| - 1 次鬆弛操作 (共 2 輪)",
+      "    for _ in range(num_vertices - 1):",
+      "        for u, v, w in graph:",
+      "            if dist[u] + w < dist[v]:",
+      "                dist[v] = dist[u] + w",
+      "    # 第 |V| 輪：檢測是否存在負權重環",
+      "    for u, v, w in graph:",
+      "        if dist[u] + w < dist[v]:",
+      "            return dist, True   # 存在套利機會！",
+      "    return dist, False",
+      "# w = -math.log(匯率)，將乘法轉為加法",
+      "graph = [(0,1,0.0657), (1,0,-0.0658), (0,2,-5.0849),",
+      "         (2,0,5.0848), (1,2,-5.1651), (2,1,5.1651)]",
+      "distances, has_neg = bellman_ford(graph, 3, 0)",
+      "# 還原匯率：math.exp(-distances[i])"
+    ];
+
+    const PM_CODE = [
+      "def bellman_ford(graph, num_vertices, start):",
+      "    dist = [float('inf')] * num_vertices",
+      "    dist[start] = 0",
+      "    # 進行 |V| - 1 次鬆弛操作 (共 3 輪)",
+      "    for _ in range(num_vertices - 1):",
+      "        for u, v, w in graph:",
+      "            if dist[u] + w < dist[v]:",
+      "                dist[v] = dist[u] + w",
+      "    # 檢測是否存在負權重環",
+      "    for u, v, w in graph:",
+      "        if dist[u] + w < dist[v]:",
+      "            return dist, True",
+      "    return dist, False",
+      "# 工期取負值，將「最長關鍵路徑」轉為「最短路徑」",
+      "graph = [(0, 1, -5), (0, 2, -2),",
+      "         (1, 3, -2), (2, 3, -1)]",
+      "distances, has_neg = bellman_ford(graph, 4, 0)",
+      "# 還原最短完工時間：-distances[i]"
+    ];
+
+    const FX_NODES = [
+      { id: 0, code: "USD", name: "美元 (0)", x: 340, y: 76 },
+      { id: 1, code: "EUR", name: "歐元 (1)", x: 145, y: 318 },
+      { id: 2, code: "JPY", name: "日圓 (2)", x: 535, y: 318 }
+    ];
+
+    const FX_EDGES = [
+      { id: 0, u: 0, v: 1, rate: 0.9364, w: -Math.log(0.9364), wStr: "+0.0657", rateStr: "×0.9364", curve: -34, lx: 196, ly: 162, inCycle: true },
+      { id: 1, u: 1, v: 0, rate: 1.068,  w: -Math.log(1.068),  wStr: "-0.0658", rateStr: "×1.068",  curve: -34, lx: 286, ly: 224, inCycle: false },
+      { id: 2, u: 0, v: 2, rate: 161.565,w: -Math.log(161.565),wStr: "-5.0849", rateStr: "×161.57", curve: -34, lx: 484, ly: 162, inCycle: false },
+      { id: 3, u: 2, v: 0, rate: 0.00619,w: -Math.log(0.00619),wStr: "+5.0848", rateStr: "×0.00619",curve: -34, lx: 394, ly: 224, inCycle: true },
+      { id: 4, u: 1, v: 2, rate: 175.054,w: -Math.log(175.054),wStr: "-5.1651", rateStr: "×175.05", curve: -32, lx: 340, ly: 374, inCycle: true },
+      { id: 5, u: 2, v: 1, rate: 0.00571253, w: -Math.log(0.00571253), wStr: "+5.1651", rateStr: "×0.00571", curve: -32, lx: 340, ly: 286, inCycle: false }
+    ];
+
+    const PM_NODES = [
+      { id: 0, code: "Task A", name: "任務 A (起點)", x: 110, y: 205 },
+      { id: 1, code: "Task B", name: "任務 B (1)",    x: 340, y: 82 },
+      { id: 2, code: "Task C", name: "任務 C (2)",    x: 340, y: 328 },
+      { id: 3, code: "Task D", name: "任務 D (終點)", x: 570, y: 205 }
+    ];
+
+    const PM_EDGES = [
+      { id: 0, u: 0, v: 1, raw: 5, w: -5, wStr: "-5", rateStr: "工期 5 天", curve: 0, lx: 205, ly: 120, critical: true },
+      { id: 1, u: 0, v: 2, raw: 2, w: -2, wStr: "-2", rateStr: "工期 2 天", curve: 0, lx: 205, ly: 290, critical: false },
+      { id: 2, u: 1, v: 3, raw: 2, w: -2, wStr: "-2", rateStr: "工期 2 天", curve: 0, lx: 475, ly: 120, critical: true },
+      { id: 3, u: 2, v: 3, raw: 1, w: -1, wStr: "-1", rateStr: "工期 1 天", curve: 0, lx: 475, ly: 290, critical: false }
+    ];
+
+    // =========================================================================
+    // 2. PRECOMPUTE SIMULATION STEPS FOR BOTH SCENARIOS
+    // =========================================================================
+
+    function buildFxSteps() {
+      const steps = [];
+      let dist = [0, Infinity, Infinity];
+      let parent = [-1, -1, -1];
+
+      steps.push({
+        phase: "初始化階段",
+        isFinal: false,
+        activeEdge: null,
+        updatedNode: 0,
+        highlightCycle: false,
+        dist: [...dist],
+        parent: [...parent],
+        codeLines: [3, 4],
+        narration: "初始化距離陣列：設起點 USD (0) 距離為 0，其餘貨幣 EUR (1)、JPY (2) 設為無限大 ∞。",
+        formula: "dist = [0.0000, ∞, ∞]  |  匯率權重 w = -ln(rate)"
+      });
+
+      const rounds = [1, 2];
+      rounds.forEach((r) => {
+        FX_EDGES.forEach((e) => {
+          const uName = FX_NODES[e.u].code;
+          const vName = FX_NODES[e.v].code;
+          const du = dist[e.u];
+          const dv = dist[e.v];
+          const cand = du + e.w;
+          const improved = cand < dv - 1e-9;
+
+          let formulaStr = "";
+          let narrStr = "";
+          if (improved) {
+            const oldStr = dv === Infinity ? "∞" : dv.toFixed(4);
+            dist[e.v] = cand;
+            parent[e.v] = e.u;
+            formulaStr = `dist[${uName}] (${du.toFixed(4)}) + (${e.wStr}) = ${cand.toFixed(4)} < ${oldStr}  ⇒ 更新 dist[${vName}] = ${cand.toFixed(4)}`;
+            narrStr = `第 ${r} 輪鬆弛：檢查 ${uName} → ${vName}，新累計權重 ${cand.toFixed(4)} 小於原值 ${oldStr}，成功更新 ${vName}！`;
+          } else {
+            const dvStr = dv === Infinity ? "∞" : dv.toFixed(4);
+            formulaStr = `dist[${uName}] (${du.toFixed(4)}) + (${e.wStr}) = ${cand.toFixed(4)} ≥ ${dvStr}  ⇒ 不更新`;
+            narrStr = `第 ${r} 輪鬆弛：檢查 ${uName} → ${vName}，計算結果 ${cand.toFixed(4)} 未小於目前 ${dvStr}，維持不變。`;
+          }
+
+          steps.push({
+            phase: `第 ${r} 輪鬆弛（共 |V|-1 = 2 輪）`,
+            isFinal: false,
+            activeEdge: e.id,
+            updatedNode: improved ? e.v : null,
+            highlightCycle: false,
+            dist: [...dist],
+            parent: [...parent],
+            codeLines: improved ? [7, 8, 9] : [7, 8],
+            narration: narrStr,
+            formula: formulaStr
+          });
+        });
+      });
+
+      // Round 3: Negative Cycle Detection
+      // Check edges until JPY -> USD triggers negative cycle!
+      for (let i = 0; i < FX_EDGES.length; i++) {
+        const e = FX_EDGES[i];
+        const uName = FX_NODES[e.u].code;
+        const vName = FX_NODES[e.v].code;
+        const cand = dist[e.u] + e.w;
+        const hasNeg = cand < dist[e.v] - 1e-9;
+
+        if (hasNeg) {
+          steps.push({
+            phase: "第 3 輪（第 |V| 輪負環檢測）",
+            isFinal: true,
+            activeEdge: e.id,
+            updatedNode: 0,
+            highlightCycle: true,
+            dist: [...dist],
+            parent: [...parent],
+            codeLines: [11, 12, 13],
+            narration: `抓到負權重迴圈！第 3 輪檢查 ${uName} → ${vName} 時，${dist[e.u].toFixed(4)} + (${e.wStr}) = ${cand.toFixed(4)} 仍小於 ${dist[e.v].toFixed(4)}，確認存在無風險套利環！`,
+            formula: `USD → EUR → JPY → USD 權重總和 = (+0.0657) + (-5.1651) + (+5.0848) = -0.0146 < 0`
+          });
+          break;
+        } else {
+          steps.push({
+            phase: "第 3 輪（第 |V| 輪負環檢測）",
+            isFinal: false,
+            activeEdge: e.id,
+            updatedNode: null,
+            highlightCycle: false,
+            dist: [...dist],
+            parent: [...parent],
+            codeLines: [11, 12],
+            narration: `第 3 輪負環檢測：檢查 ${uName} → ${vName}，${cand.toFixed(4)} ≥ ${dist[e.v].toFixed(4)}，繼續檢查下一條邊。`,
+            formula: `dist[${uName}] + w = ${cand.toFixed(4)} ≥ dist[${vName}] (${dist[e.v].toFixed(4)})`
+          });
+        }
+      }
+
+      return steps;
+    }
+
+    function buildPmSteps() {
+      const steps = [];
+      let dist = [0, Infinity, Infinity, Infinity];
+      let parent = [-1, -1, -1, -1];
+
+      steps.push({
+        phase: "初始化階段",
+        isFinal: false,
+        activeEdge: null,
+        updatedNode: 0,
+        highlightCycle: false,
+        dist: [...dist],
+        parent: [...parent],
+        codeLines: [2, 3],
+        narration: "初始化任務距離陣列：設起點 Task A (0) 距離為 0，其餘任務 Task B、C、D 設為無限大 ∞。",
+        formula: "dist = [0, ∞, ∞, ∞]  |  任務工期取負值 w = -duration"
+      });
+
+      // Round 1 & Round 2 (in Round 2 nothing updates, demonstrating early convergence!)
+      for (let r = 1; r <= 3; r++) {
+        let anyUpdateInRound = false;
+        PM_EDGES.forEach((e) => {
+          const uName = PM_NODES[e.u].code;
+          const vName = PM_NODES[e.v].code;
+          const du = dist[e.u];
+          const dv = dist[e.v];
+          const cand = du + e.w;
+          const improved = cand < dv;
+
+          let formulaStr = "";
+          let narrStr = "";
+          if (improved) {
+            anyUpdateInRound = true;
+            const oldStr = dv === Infinity ? "∞" : dv;
+            dist[e.v] = cand;
+            parent[e.v] = e.u;
+            formulaStr = `dist[${uName}] (${du}) + (${e.w}) = ${cand} < ${oldStr}  ⇒ 更新 dist[${vName}] = ${cand}`;
+            narrStr = `第 ${r} 輪鬆弛：檢查 ${uName} → ${vName}（工期 ${e.raw} 天），新值 ${cand} 小於 ${oldStr}，更新 ${vName}！`;
+          } else {
+            const dvStr = dv === Infinity ? "∞" : dv;
+            const reason = (e.v === 3 && cand > dv)
+              ? `（因為 B→D 路徑總和 -7 更長，D 必須等較慢的前置任務 B 完成！）`
+              : "";
+            formulaStr = `dist[${uName}] (${du}) + (${e.w}) = ${cand} ≥ ${dvStr}  ⇒ 維持 ${dvStr}`;
+            narrStr = `第 ${r} 輪鬆弛：檢查 ${uName} → ${vName}，計算值 ${cand} 未小於目前 ${dvStr}，不更新${reason}。`;
+          }
+
+          steps.push({
+            phase: `第 ${r} 輪鬆弛（共 |V|-1 = 3 輪）`,
+            isFinal: false,
+            activeEdge: e.id,
+            updatedNode: improved ? e.v : null,
+            highlightCycle: false,
+            dist: [...dist],
+            parent: [...parent],
+            codeLines: improved ? [6, 7, 8] : [6, 7],
+            narration: narrStr,
+            formula: formulaStr
+          });
+        });
+
+        if (!anyUpdateInRound && r === 2) {
+          // Skip redundant round 3 edge-by-edge noise and jump straight to Round 4 check
+          break;
+        }
+      }
+
+      // Final Check: No Negative Cycle -> Negate back to get Critical Path
+      steps.push({
+        phase: "第 4 輪負環檢測 & 關鍵路徑還原",
+        isFinal: true,
+        activeEdge: null,
+        updatedNode: 3,
+        highlightCycle: true,
+        dist: [...dist],
+        parent: [...parent],
+        codeLines: [10, 11, 13, 18],
+        narration: "第 4 輪掃描所有邊皆無更小值，確認「無負權重環，計算有效」！將所有 dist 取負號還原，得出關鍵路徑 Task A → Task B → Task D，最短完工時間為 7 天。",
+        formula: "最短完工時間 = -dist[Task D] = -(-7) = 7 天（關鍵路徑：A → B → D）"
+      });
+
+      return steps;
+    }
+
+    // =========================================================================
+    // 3. STATE MANAGEMENT & CONTROLS
+    // =========================================================================
+
+    let currentMode = "fx"; // 'fx' or 'pm'
+    let labelMode = "weight"; // 'weight' or 'raw'
+    let currentStepIdx = 0;
+    let isPlaying = false;
+    let playTimer = null;
+    let playSpeed = 1500;
+    let voiceEnabled = false;
+
+    const stepsMap = {
+      fx: buildFxSteps(),
+      pm: buildPmSteps()
+    };
+
+    function getSteps() {
+      return stepsMap[currentMode];
+    }
+
+    function switchMode(mode) {
+      stopPlay();
+      currentMode = mode;
+      currentStepIdx = 0;
+
+      // Update Tab UI
+      const tabFx = document.getElementById("tab-fx");
+      const tabPm = document.getElementById("tab-pm");
+      if (mode === "fx") {
+        tabFx.classList.add("active");
+        tabPm.classList.remove("active", "amber-mode");
+        document.getElementById("graph-title").textContent = "外匯兌換有向圖（USD / EUR / JPY）";
+        document.getElementById("btn-show-log").textContent = "演算法權重 w = -ln(匯率)";
+        document.getElementById("btn-show-raw").textContent = "原始匯率 (乘法)";
+        document.getElementById("ref-card-title").textContent = "數學轉換對照表：匯率乘法 → 負對數加法";
+        document.getElementById("ref-card-badge").textContent = "w = -ln(匯率)";
+        document.getElementById("dist-card-badge").textContent = "起點：USD (0)";
+        document.getElementById("code-card-title").textContent = "Python 程式碼即時追蹤（ch14_5.py）";
+      } else {
+        tabPm.classList.add("active", "amber-mode");
+        tabFx.classList.remove("active");
+        document.getElementById("graph-title").textContent = "專案任務依賴有向無環圖（Task A ~ D）";
+        document.getElementById("btn-show-log").textContent = "演算法權重 w = -工期";
+        document.getElementById("btn-show-raw").textContent = "原始工期 (天數)";
+        document.getElementById("ref-card-title").textContent = "工期負數化對照表：求最長關鍵路徑 → 求最短路徑";
+        document.getElementById("ref-card-badge").textContent = "w = -duration";
+        document.getElementById("dist-card-badge").textContent = "起點：Task A (0)";
+        document.getElementById("code-card-title").textContent = "Python 程式碼即時追蹤（ch14_6.py）";
+      }
+
+      renderCodePanel();
+      renderAll();
+    }
+
+    function setLabelMode(mode) {
+      labelMode = mode;
+      document.getElementById("btn-show-log").classList.toggle("active", mode === "weight");
+      document.getElementById("btn-show-raw").classList.toggle("active", mode === "raw");
+      renderGraph();
+    }
+
+    function nextStep() {
+      const steps = getSteps();
+      if (currentStepIdx < steps.length - 1) {
+        currentStepIdx++;
+        renderAll(true);
+      } else {
+        stopPlay();
+      }
+    }
+
+    function prevStep() {
+      stopPlay();
+      if (currentStepIdx > 0) {
+        currentStepIdx--;
+        renderAll(true);
+      }
+    }
+
+    function resetSim() {
+      stopPlay();
+      currentStepIdx = 0;
+      renderAll(false);
+    }
+
+    function togglePlay() {
+      if (isPlaying) {
+        stopPlay();
+      } else {
+        const steps = getSteps();
+        if (currentStepIdx >= steps.length - 1) {
+          currentStepIdx = 0;
+        }
+        isPlaying = true;
+        document.getElementById("btn-play").innerHTML = "⏸ 暫停播放";
+        renderAll(true);
+        playTimer = setInterval(() => {
+          if (currentStepIdx < getSteps().length - 1) {
+            currentStepIdx++;
+            renderAll(true);
+          } else {
+            stopPlay();
+          }
+        }, playSpeed);
+      }
+    }
+
+    function stopPlay() {
+      isPlaying = false;
+      if (playTimer) {
+        clearInterval(playTimer);
+        playTimer = null;
+      }
+      document.getElementById("btn-play").innerHTML = "▶ 自動播放";
+    }
+
+    function updateSpeed() {
+      playSpeed = parseInt(document.getElementById("speed-select").value, 10);
+      if (isPlaying) {
+        stopPlay();
+        togglePlay();
+      }
+    }
+
+    function toggleVoice() {
+      voiceEnabled = !voiceEnabled;
+      const btn = document.getElementById("btn-voice");
+      if (voiceEnabled) {
+        btn.classList.add("voice-on");
+        btn.textContent = "🔊 語音旁白：開";
+        speakText(getSteps()[currentStepIdx].narration);
+      } else {
+        btn.classList.remove("voice-on");
+        btn.textContent = "🔇 語音旁白：關";
+        if ("speechSynthesis" in window) {
+          window.speechSynthesis.cancel();
+        }
+      }
+    }
+
+    function speakText(text) {
+      if (!voiceEnabled || !("speechSynthesis" in window)) return;
+      window.speechSynthesis.cancel();
+      const clean = text
+        .replace(/→/g, "到")
+        .replace(/∞/g, "無限大")
+        .replace(/ch14_5\.py/g, "範例 14 之 5")
+        .replace(/ch14_6\.py/g, "範例 14 之 6");
+      const utter = new SpeechSynthesisUtterance(clean);
+      utter.lang = "zh-TW";
+      utter.rate = 1.08;
+      window.speechSynthesis.speak(utter);
+    }
+
+    // =========================================================================
+    // 4. RENDERING FUNCTIONS (SVG, Tables, Code, Banners)
+    // =========================================================================
+
+    function renderAll(shouldSpeak = false) {
+      const steps = getSteps();
+      const step = steps[currentStepIdx];
+
+      // Update Controls & Progress
+      document.getElementById("btn-prev").disabled = currentStepIdx === 0;
+      document.getElementById("btn-next").disabled = currentStepIdx === steps.length - 1;
+      document.getElementById("step-counter").textContent = `步驟 ${currentStepIdx + 1} / ${steps.length}`;
+      document.getElementById("progress-fill").style.width = `${((currentStepIdx + 1) / steps.length) * 100}%`;
+
+      // Update Phase Badge
+      const badge = document.getElementById("round-badge");
+      badge.textContent = step.phase;
+      badge.classList.toggle("amber", step.highlightCycle);
+
+      // Update Narration Box
+      const narrBox = document.getElementById("narration-box");
+      narrBox.classList.toggle("amber-alert", step.highlightCycle);
+      document.getElementById("narration-tag").textContent = step.phase;
+      document.getElementById("narration-text").textContent = step.narration;
+      document.getElementById("formula-box").textContent = step.formula;
+
+      // Update Final Result Banner
+      const banner = document.getElementById("result-banner");
+      if (step.isFinal) {
+        banner.classList.add("visible");
+        if (currentMode === "fx") {
+          document.getElementById("result-banner-title").textContent = "💰 偵測到負權重環：發現無風險外匯套利機會！";
+          document.getElementById("result-banner-body").innerHTML =
+            `沿路徑 <b>USD → EUR → JPY → USD</b> 繞一圈，對數權重總和為 <code>-0.01456 &lt; 0</code>。<br>` +
+            `透過指數函數還原匯率：<code>math.exp(-(-0.01456)) = math.exp(+0.01456) ≈ <b>1.0147</b></code>。<br>` +
+            `這代表投入 <b>1 美元 (USD)</b> 依序兌換歐元、日圓再換回美元，可取回 <b>1.0147 美元</b>，無風險淨賺 <b>1.47%</b>！`;
+        } else {
+          document.getElementById("result-banner-title").textContent = "🏁 關鍵路徑計算完成：專案最短完工時間為 7 天";
+          document.getElementById("result-banner-body").innerHTML =
+            `將任務工期取負值後求最短路徑，得出 <code>dist[Task D] = -7</code>（路徑 <b>Task A → Task B → Task D</b>）。<br>` +
+            `雖然 <code>A → C → D</code> 僅需 <code>2 + 1 = 3 天</code>，但 <b>Task D</b> 必須等所有前置任務皆完成才能結束，<br>` +
+            `因此關鍵路徑為 <b>A → B → D</b>，取負號還原得專案最短總完工時間為 <code>-(-7) = <b>7 天</b></code>。`;
+        }
+      } else {
+        banner.classList.remove("visible");
+      }
+
+      renderGraph();
+      renderRefTable();
+      renderDistTable();
+      highlightCodeLines(step.codeLines, step.highlightCycle);
+
+      if (shouldSpeak) {
+        speakText(step.narration);
+      }
+    }
+
+    function renderGraph() {
+      const svg = document.getElementById("graph-svg");
+      const steps = getSteps();
+      const step = steps[currentStepIdx];
+      const nodes = currentMode === "fx" ? FX_NODES : PM_NODES;
+      const edges = currentMode === "fx" ? FX_EDGES : PM_EDGES;
+
+      let svgHtml = `
+        <defs>
+          <marker id="arrow-slate" markerWidth="10" markerHeight="10" refX="9" refY="3.5" orient="auto">
+            <path d="M0,0.5 L0,6.5 L9,3.5 z" fill="#64748b" />
+          </marker>
+          <marker id="arrow-blue" markerWidth="11" markerHeight="11" refX="9" refY="3.5" orient="auto">
+            <path d="M0,0.5 L0,6.5 L9,3.5 z" fill="#2563eb" />
+          </marker>
+          <marker id="arrow-amber" markerWidth="11" markerHeight="11" refX="9" refY="3.5" orient="auto">
+            <path d="M0,0.5 L0,6.5 L9,3.5 z" fill="#d97706" />
+          </marker>
+        </defs>
+      `;
+
+      // Render Edges
+      edges.forEach((e) => {
+        const uNode = nodes[e.u];
+        const vNode = nodes[e.v];
+        const isActive = step.activeEdge === e.id;
+        const isCycleHighlight = step.highlightCycle && (currentMode === "fx" ? e.inCycle : e.critical);
+
+        let strokeColor = "#94a3b8";
+        let strokeWidth = 2.6;
+        let markerId = "url(#arrow-slate)";
+        let labelBg = "#ffffff";
+        let labelBorder = "#cbd5e1";
+        let labelColor = "#334155";
+
+        if (isCycleHighlight) {
+          strokeColor = "#d97706";
+          strokeWidth = 4.6;
+          markerId = "url(#arrow-amber)";
+          labelBg = "#fffbeb";
+          labelBorder = "#d97706";
+          labelColor = "#b45309";
+        } else if (isActive) {
+          strokeColor = "#2563eb";
+          strokeWidth = 4.4;
+          markerId = "url(#arrow-blue)";
+          labelBg = "#eff6ff";
+          labelBorder = "#2563eb";
+          labelColor = "#1d4ed8";
+        } else if (e.w < 0) {
+          // Subtle indicator for negative weight edge
+          labelColor = "#b45309";
+          labelBorder = "#fde68a";
+        }
+
+        const pathD = computeEdgePath(uNode, vNode, e.curve, 36);
+        const displayLabel = labelMode === "weight" ? e.wStr : e.rateStr;
+        const badgeW = displayLabel.length * 9 + 18;
+
+        svgHtml += `
+          <path d="${pathD}" fill="none" stroke="${strokeColor}" stroke-width="${strokeWidth}"
+                marker-end="${markerId}" class="edge-path" />
+          <g transform="translate(${e.lx}, ${e.ly})">
+            <rect x="${-badgeW / 2}" y="-14" width="${badgeW}" height="28" rx="7"
+                  fill="${labelBg}" stroke="${labelBorder}" stroke-width="1.6" class="edge-label-bg" />
+            <text x="0" y="5" text-anchor="middle" font-size="13.5" font-weight="700"
+                  fill="${labelColor}" class="mono">${displayLabel}</text>
+          </g>
+        `;
+      });
+
+      // Render Nodes
+      nodes.forEach((n) => {
+        const dVal = step.dist[n.id];
+        const isStart = n.id === 0;
+        const isUpdated = step.updatedNode === n.id;
+
+        let circleFill = "#0f172a";
+        let ringStroke = "none";
+        if (isUpdated && step.highlightCycle) {
+          circleFill = "#d97706";
+          ringStroke = "#fcd34d";
+        } else if (isUpdated) {
+          circleFill = "#2563eb";
+          ringStroke = "#93c5fd";
+        } else if (isStart) {
+          circleFill = "#2563eb";
+        }
+
+        let distBadgeText = "";
+        if (dVal === Infinity) {
+          distBadgeText = "dist: ∞";
+        } else if (currentMode === "fx") {
+          distBadgeText = `dist: ${dVal.toFixed(4)}`;
+        } else {
+          distBadgeText = `dist: ${dVal}`;
+        }
+
+        const pillW = distBadgeText.length * 8.2 + 18;
+
+        svgHtml += `
+          <g transform="translate(${n.x}, ${n.y})">
+            ${ringStroke !== "none" ? `<circle cx="0" cy="0" r="41" fill="none" stroke="${ringStroke}" stroke-width="4" />` : ""}
+            <circle cx="0" cy="0" r="34" fill="${circleFill}" />
+            <text x="0" y="6" text-anchor="middle" font-size="16" font-weight="800" fill="#ffffff">${n.code}</text>
+            <!-- Distance Pill above node -->
+            <g transform="translate(0, -52)">
+              <rect x="${-pillW / 2}" y="-13" width="${pillW}" height="25" rx="6"
+                    fill="${isUpdated ? (step.highlightCycle ? '#d97706' : '#2563eb') : '#1e293b'}" />
+              <text x="0" y="4" text-anchor="middle" font-size="12.5" font-weight="700"
+                    fill="#ffffff" class="mono">${distBadgeText}</text>
+            </g>
+          </g>
+        `;
+      });
+
+      svg.innerHTML = svgHtml;
+    }
+
+    function computeEdgePath(u, v, curveOffset, nodeRadius) {
+      const dx = v.x - u.x;
+      const dy = v.y - u.y;
+      const len = Math.hypot(dx, dy);
+      const ux = dx / len;
+      const uy = dy / len;
+
+      if (curveOffset === 0) {
+        const sx = u.x + ux * (nodeRadius + 2);
+        const sy = u.y + uy * (nodeRadius + 2);
+        const ex = v.x - ux * (nodeRadius + 5);
+        const ey = v.y - uy * (nodeRadius + 5);
+        return `M ${sx.toFixed(1)} ${sy.toFixed(1)} L ${ex.toFixed(1)} ${ey.toFixed(1)}`;
+      }
+
+      // Perpendicular vector for quadratic Bezier control point
+      const nx = -uy;
+      const ny = ux;
+      const mx = (u.x + v.x) / 2 + nx * curveOffset;
+      const my = (u.y + v.y) / 2 + ny * curveOffset;
+
+      // Trim start and end along tangent to control point
+      const sDx = mx - u.x;
+      const sDy = my - u.y;
+      const sLen = Math.hypot(sDx, sDy);
+      const sx = u.x + (sDx / sLen) * (nodeRadius + 2);
+      const sy = u.y + (sDy / sLen) * (nodeRadius + 2);
+
+      const eDx = v.x - mx;
+      const eDy = v.y - my;
+      const eLen = Math.hypot(eDx, eDy);
+      const ex = v.x - (eDx / eLen) * (nodeRadius + 5);
+      const ey = v.y - (eDy / eLen) * (nodeRadius + 5);
+
+      return `M ${sx.toFixed(1)} ${sy.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}`;
+    }
+
+    function renderRefTable() {
+      const table = document.getElementById("ref-table");
+      const step = getSteps()[currentStepIdx];
+
+      if (currentMode === "fx") {
+        let html = `
+          <thead>
+            <tr>
+              <th>兌換方向 (u → v)</th>
+              <th>原始匯率 (乘法)</th>
+              <th>轉換公式</th>
+              <th>圖形邊權重 w (加法)</th>
+            </tr>
+          </thead>
+          <tbody>
+        `;
+        FX_EDGES.forEach((e) => {
+          const uCode = FX_NODES[e.u].code;
+          const vCode = FX_NODES[e.v].code;
+          const rowClass = step.highlightCycle && e.inCycle
+            ? "cycle-edge-row"
+            : (step.activeEdge === e.id ? "active-edge-row" : "");
+          html += `
+            <tr class="${rowClass}">
+              <td><b>${uCode} → ${vCode}</b></td>
+              <td class="mono">${e.rate}</td>
+              <td class="mono">-ln(${e.rate})</td>
+              <td class="mono" style="color:${e.w < 0 ? '#b45309' : '#0f172a'};">${e.wStr}</td>
+            </tr>
+          `;
+        });
+        html += `</tbody>`;
+        table.innerHTML = html;
+      } else {
+        let html = `
+          <thead>
+            <tr>
+              <th>任務依賴 (u → v)</th>
+              <th>任務持續工期</th>
+              <th>轉換方式</th>
+              <th>圖形邊權重 w</th>
+            </tr>
+          </thead>
+          <tbody>
+        `;
+        PM_EDGES.forEach((e) => {
+          const uCode = PM_NODES[e.u].code;
+          const vCode = PM_NODES[e.v].code;
+          const rowClass = step.highlightCycle && e.critical
+            ? "cycle-edge-row"
+            : (step.activeEdge === e.id ? "active-edge-row" : "");
+          html += `
+            <tr class="${rowClass}">
+              <td><b>${uCode} → ${vCode}</b></td>
+              <td class="mono">${e.raw} 天</td>
+              <td>工期取負值 (-duration)</td>
+              <td class="mono" style="color:#b45309;">${e.wStr}</td>
+            </tr>
+          `;
+        });
+        html += `</tbody>`;
+        table.innerHTML = html;
+      }
+    }
+
+    function renderDistTable() {
+      const table = document.getElementById("dist-table");
+      const step = getSteps()[currentStepIdx];
+      const nodes = currentMode === "fx" ? FX_NODES : PM_NODES;
+
+      if (currentMode === "fx") {
+        let html = `
+          <thead>
+            <tr>
+              <th>節點</th>
+              <th>dist[i] (對數距離)</th>
+              <th>還原匯率 exp(-dist[i])</th>
+              <th>經濟意義解讀</th>
+            </tr>
+          </thead>
+          <tbody>
+        `;
+        nodes.forEach((n) => {
+          const d = step.dist[n.id];
+          const isUpd = step.updatedNode === n.id;
+          const rowCls = isUpd ? (step.highlightCycle ? "row-critical" : "row-updated") : "";
+          const dStr = d === Infinity ? "∞" : d.toFixed(6);
+          const rateStr = d === Infinity ? "-" : Math.exp(-d).toFixed(6);
+          let desc = "尚未到達";
+          if (n.id === 0) {
+            desc = step.highlightCycle ? "繞一圈換回 1.0147 USD（套利！）" : "起始本金 1.0000 USD";
+          } else if (d !== Infinity) {
+            desc = `1 USD 最佳可換得 ${Math.exp(-d).toFixed(4)} ${n.code}`;
+          }
+          html += `
+            <tr class="${rowCls}">
+              <td><b>${n.name}</b></td>
+              <td class="mono">${dStr}</td>
+              <td class="mono">${rateStr}</td>
+              <td>${desc}</td>
+            </tr>
+          `;
+        });
+        html += `</tbody>`;
+        table.innerHTML = html;
+      } else {
+        let html = `
+          <thead>
+            <tr>
+              <th>任務節點</th>
+              <th>dist[i] (負權重和)</th>
+              <th>還原時間 -dist[i]</th>
+              <th>排程狀態</th>
+            </tr>
+          </thead>
+          <tbody>
+        `;
+        nodes.forEach((n) => {
+          const d = step.dist[n.id];
+          const isUpd = step.updatedNode === n.id;
+          const isCritNode = step.highlightCycle && (n.id === 0 || n.id === 1 || n.id === 3);
+          const rowCls = isCritNode ? "row-critical" : (isUpd ? "row-updated" : "");
+          const dStr = d === Infinity ? "∞" : d;
+          const timeStr = d === Infinity ? "-" : `${-d} 天`;
+          let desc = "等待前置任務";
+          if (n.id === 0) desc = "專案起始點 (第 0 天)";
+          else if (d !== Infinity) {
+            desc = n.id === 3 && step.isFinal ? "關鍵路徑終點（最短總工期 7 天）" : `需等待 ${-d} 天方可完成`;
+          }
+          html += `
+            <tr class="${rowCls}">
+              <td><b>${n.name}</b></td>
+              <td class="mono">${dStr}</td>
+              <td class="mono">${timeStr}</td>
+              <td>${desc}</td>
+            </tr>
+          `;
+        });
+        html += `</tbody>`;
+        table.innerHTML = html;
+      }
+    }
+
+    function renderCodePanel() {
+      const container = document.getElementById("code-container");
+      const lines = currentMode === "fx" ? FX_CODE : PM_CODE;
+      container.innerHTML = lines.map((line, idx) => {
+        const lineNum = idx + 1;
+        return `<div class="code-line" id="code-line-${lineNum}"><span class="line-num">${lineNum}</span><span>${escapeHtml(line)}</span></div>`;
+      }).join("");
+    }
+
+    function highlightCodeLines(lineNums, isAmber) {
+      const allLines = document.querySelectorAll(".code-line");
+      allLines.forEach((el) => {
+        el.classList.remove("highlight", "highlight-amber");
+      });
+      lineNums.forEach((num) => {
+        const el = document.getElementById(`code-line-${num}`);
+        if (el) {
+          el.classList.add(isAmber ? "highlight-amber" : "highlight");
+        }
+      });
+      document.getElementById("code-line-badge").textContent =
+        lineNums.length > 0 ? `執行第 ${lineNums.join(", ")} 行` : "待機";
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+
+    // Initialize on load
+    window.addEventListener("DOMContentLoaded", () => {
+      renderCodePanel();
+      renderAll(false);
+    });
+  </script>
+</body>
+</html>
