@@ -1,0 +1,1254 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>A* (A-Star) 最短路徑演算法互動教學動畫｜第 14-3 節</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans TC', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    code, pre, .font-mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    /* Custom scrollbar for code trace */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 6px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 6px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    .maze-cell {
+      transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .code-line {
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+    @keyframes pulseRing {
+      0% { transform: scale(0.95); opacity: 0.8; }
+      70% { transform: scale(1.18); opacity: 0; }
+      100% { transform: scale(1.18); opacity: 0; }
+    }
+    .active-pulse {
+      animation: pulseRing 1.4s infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Academic Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center font-extrabold text-xl shadow-sm shrink-0">
+          A*
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">
+              A*（A-Star）啟發式最短路徑演算法互動教室
+            </h1>
+            <span class="px-2.5 py-0.5 text-xs font-bold rounded-full bg-blue-50 text-blue-700 border border-blue-200">
+              第 14-3 節
+            </span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-500 font-medium">
+            結合實際已走成本 <code class="text-blue-600 font-bold">g(n)</code> 與目標估算距離 <code class="text-amber-600 font-bold">h(n)</code> 的智慧導航
+          </p>
+        </div>
+      </div>
+
+      <!-- Mode Switcher Tabs -->
+      <div class="flex flex-wrap bg-slate-100 p-1 rounded-xl border border-slate-200 self-start lg:self-auto" role="tablist">
+        <button id="tab-maze" onclick="switchMode('maze')" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all bg-white text-blue-700 shadow-sm border border-slate-200/80">
+          模式一：8×7 迷宮網格尋路 (14-3-1 節)
+        </button>
+        <button id="tab-graph" onclick="switchMode('graph')" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all text-slate-600 hover:text-slate-900">
+          模式二：圖形節點與 ch14_7.py 追蹤 (14-3-2 節)
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 flex-1 flex flex-col gap-5">
+
+    <!-- Playback & Classroom Control Bar -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-3.5 sm:px-5 shadow-sm flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btn-prev" onclick="prevStep()" class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 active:bg-slate-100 text-slate-700 font-bold text-sm transition disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5">
+          <span>◀</span> 上一步
+        </button>
+        <button id="btn-play" onclick="togglePlay()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-bold text-sm shadow-sm transition flex items-center gap-1.5 min-w-[116px] justify-center">
+          <span id="play-icon">▶</span> <span id="play-label">自動播放</span>
+        </button>
+        <button id="btn-next" onclick="nextStep()" class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 active:bg-slate-100 text-slate-700 font-bold text-sm transition disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5">
+          下一步 <span>▶</span>
+        </button>
+        <button onclick="resetAnimation()" class="px-3.5 py-2 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold text-sm transition flex items-center gap-1.5">
+          <span>↺</span> 重置
+        </button>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-3">
+        <!-- Speed Selector -->
+        <div class="flex items-center gap-1.5 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200">
+          <label for="speed-select" class="text-xs font-bold text-slate-600">速度：</label>
+          <select id="speed-select" onchange="changeSpeed()" class="bg-transparent text-xs sm:text-sm font-bold text-slate-800 focus:outline-none cursor-pointer">
+            <option value="2400">0.5x (慢速講解)</option>
+            <option value="1400" selected>1.0x (標準節奏)</option>
+            <option value="900">1.5x (流暢)</option>
+            <option value="550">2.0x (快速預覽)</option>
+          </select>
+        </div>
+
+        <!-- Voice Narration Toggle (Web Speech API zh-TW) -->
+        <button id="btn-voice" onclick="toggleVoice()" class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs sm:text-sm transition flex items-center gap-1.5">
+          <span id="voice-icon">🔇</span> <span id="voice-label">語音旁白：關</span>
+        </button>
+
+        <!-- Step Counter & Progress -->
+        <div class="flex items-center gap-2.5 bg-slate-100 px-3.5 py-2 rounded-xl border border-slate-200">
+          <span id="step-counter" class="text-xs sm:text-sm font-extrabold text-slate-700 font-mono">步驟 1 / 12</span>
+          <div class="w-20 sm:w-28 h-2 bg-slate-200 rounded-full overflow-hidden">
+            <div id="step-progress" class="h-full bg-blue-600 transition-all duration-300" style="width: 8%;"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- MODE 1: 8x7 MAZE GRID VIEW (Section 14-3-1)                           -->
+    <!-- ===================================================================== -->
+    <section id="view-maze" class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <!-- Left: Maze Grid Card (7 cols) -->
+      <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-sm flex flex-col gap-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
+          <div>
+            <h2 class="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2">
+              <span>8×7 迷宮網格路徑搜尋模擬</span>
+              <span id="maze-algo-badge" class="px-2.5 py-0.5 text-xs font-bold rounded-full bg-blue-100 text-blue-800">A* 啟發式搜尋</span>
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">起點 <strong class="text-blue-600">S (列2, 行3)</strong> → 終點 <strong class="text-emerald-600">G (列6, 行6)</strong>｜點擊下方切換對比盲目搜尋</p>
+          </div>
+
+          <!-- A* vs Dijkstra Comparison Toggle -->
+          <div class="flex bg-slate-100 p-1 rounded-xl border border-slate-200 self-start sm:self-auto">
+            <button id="btn-algo-astar" onclick="setMazeAlgo('astar')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white shadow-sm transition">
+              A* 搜尋 (少數格子)
+            </button>
+            <button id="btn-algo-dijkstra" onclick="setMazeAlgo('dijkstra')" class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">
+              Dijkstra (盲目擴散)
+            </button>
+          </div>
+        </div>
+
+        <!-- Cell Anatomy Legend -->
+        <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 px-3.5 py-2.5 rounded-xl border border-slate-200/80 text-xs">
+          <div class="flex items-center gap-2.5">
+            <div class="w-11 h-11 rounded-lg bg-amber-100 border-2 border-amber-500 flex flex-col justify-between p-1 font-mono leading-none shrink-0">
+              <div class="text-center font-extrabold text-slate-900 text-xs pt-0.5">f(n)</div>
+              <div class="flex justify-between text-[9px] font-bold">
+                <span class="text-blue-700">g</span>
+                <span class="text-rose-600">h</span>
+              </div>
+            </div>
+            <div class="text-slate-600 leading-snug">
+              <strong class="text-slate-800">格子數值讀法：</strong>中央大字為總成本 <code class="font-bold text-slate-900">f(n)=g(n)+h(n)</code>；左下為起點步數 <code class="font-bold text-blue-700">g(n)</code>；右下為終點預估距離 <code class="font-bold text-rose-600">h(n)</code>。
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2.5 font-semibold text-slate-600">
+            <span class="flex items-center gap-1"><i class="w-3 h-3 rounded bg-blue-600 inline-block"></i> 起點 S</span>
+            <span class="flex items-center gap-1"><i class="w-3 h-3 rounded bg-emerald-600 inline-block"></i> 終點 G</span>
+            <span class="flex items-center gap-1"><i class="w-3 h-3 rounded bg-amber-300 border border-amber-500 inline-block"></i> 已拜訪</span>
+            <span class="flex items-center gap-1"><i class="w-3 h-3 rounded bg-sky-100 border border-sky-400 inline-block"></i> 候選 Open</span>
+            <span class="flex items-center gap-1"><i class="w-3 h-3 rounded bg-rose-500 inline-block"></i> 最短路徑</span>
+          </div>
+        </div>
+
+        <!-- 8x7 Maze Grid Container -->
+        <div class="w-full overflow-x-auto flex justify-center py-1">
+          <div id="maze-grid" class="grid grid-cols-8 gap-1.5 bg-slate-800 p-2.5 rounded-2xl shadow-inner border border-slate-700 w-full max-w-[560px]">
+            <!-- Cells injected by JS -->
+          </div>
+        </div>
+
+        <!-- Efficiency Comparison Metrics Bar -->
+        <div class="grid grid-cols-3 gap-2.5 pt-1">
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-center">
+            <div class="text-xs font-bold text-slate-500">已擴展（拜訪）格子數</div>
+            <div id="maze-stat-visited" class="text-xl sm:text-2xl font-extrabold text-amber-600 font-mono mt-0.5">1 格</div>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-center">
+            <div class="text-xs font-bold text-slate-500">候選佇列 Open List</div>
+            <div id="maze-stat-open" class="text-xl sm:text-2xl font-extrabold text-blue-600 font-mono mt-0.5">0 格</div>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-center">
+            <div class="text-xs font-bold text-slate-500">最短路徑總步數</div>
+            <div id="maze-stat-path" class="text-xl sm:text-2xl font-extrabold text-emerald-600 font-mono mt-0.5">計算中...</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Step Narration + Open List Queue (5 cols) -->
+      <div class="lg:col-span-5 flex flex-col gap-5">
+        <!-- Live Step Explanation Card -->
+        <div id="maze-narration-card" class="bg-blue-50/90 border-2 border-blue-200 rounded-2xl p-4 sm:p-5 shadow-sm transition-all">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <span id="maze-step-badge" class="px-2.5 py-0.5 rounded-md bg-blue-600 text-white text-xs font-extrabold tracking-wide">
+              步驟說明
+            </span>
+            <span id="maze-coord-badge" class="text-xs font-mono font-bold text-blue-800 bg-white px-2.5 py-0.5 rounded-md border border-blue-200">
+              目前焦點：S (2, 3)
+            </span>
+          </div>
+          <p id="maze-narration-text" class="text-sm sm:text-base font-bold text-slate-900 leading-relaxed">
+            載入迷宮資料中...
+          </p>
+          <div id="maze-formula-detail" class="mt-3 bg-white/95 rounded-xl p-3 border border-blue-200/80 font-mono text-xs sm:text-sm text-slate-700">
+            f(S) = g(0) + h(5.0) = 5.0
+          </div>
+        </div>
+
+        <!-- Open List Priority Queue Visualization -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-2.5 mb-3">
+            <h3 class="text-sm sm:text-base font-extrabold text-slate-900">
+              開放串列 <code class="text-blue-600">open_list</code>（依 f(n) 由小到大排序）
+            </h3>
+            <span class="text-xs font-semibold text-slate-500">每次取出最左側最小值</span>
+          </div>
+          <div id="maze-open-list" class="flex flex-wrap gap-2 min-h-[54px] items-center">
+            <!-- Queue pills injected by JS -->
+          </div>
+        </div>
+
+        <!-- Why A* Beats Dijkstra Insight Card -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+          <h3 class="text-sm sm:text-base font-extrabold text-slate-900 mb-2 flex items-center gap-2">
+            <span class="w-2 h-5 rounded-full bg-amber-500 inline-block"></span>
+            課本 14-3-1 關鍵觀察：為什麼 A* 這麼快？
+          </h3>
+          <ul class="text-xs sm:text-sm text-slate-600 space-y-2 leading-relaxed">
+            <li>• <strong class="text-slate-800">Dijkstra（無方向感）：</strong>只看 <code>g(n)</code>，會像水波一樣向左上角死胡同盲目擴散，幾乎把全圖 25 個通道格全部算完。</li>
+            <li>• <strong class="text-blue-700">A*（有終點羅盤）：</strong>加上 <code>h(n)</code> 歐幾里德距離後，往右、往下的格子 <code>f(n)</code> 明顯較小（例如 <code>5</code> vs 左側 <code>7</code>），因此完全不會浪費時間走進左上角死胡同！</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- MODE 2: 6-NODE GRAPH & ch14_7.py CODE TRACE (Section 14-3-2)          -->
+    <!-- ===================================================================== -->
+    <section id="view-graph" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <!-- Left: Interactive SVG Graph + Open List + Narration (7 cols) -->
+      <div class="lg:col-span-7 flex flex-col gap-5">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3 mb-3">
+            <div>
+              <h2 class="text-base sm:text-lg font-extrabold text-slate-900">
+                6 節點加權圖形搜尋（起點 A → 目標 F）
+              </h2>
+              <p class="text-xs text-slate-500 mt-0.5">
+                觀察 A* 如何先被 <code class="text-amber-600 font-bold">C (h=2)</code> 吸引，發現 <code class="text-rose-600 font-bold">C→F (7)</code> 太貴後果斷轉向 <code class="text-emerald-600 font-bold">A→B→D→E→F</code>！
+              </p>
+            </div>
+            <span id="graph-phase-badge" class="px-3 py-1 rounded-full text-xs font-extrabold bg-blue-50 text-blue-700 border border-blue-200">
+              初始化
+            </span>
+          </div>
+
+          <!-- Responsive SVG Graph Canvas -->
+          <div class="w-full bg-slate-50/70 rounded-xl border border-slate-200/80 overflow-hidden">
+            <svg id="astar-svg" viewBox="0 0 680 370" class="w-full h-auto block select-none"></svg>
+          </div>
+
+          <!-- Step Narration Box -->
+          <div id="graph-narration-card" class="mt-4 bg-blue-50/90 border-2 border-blue-200 rounded-2xl p-4 transition-all">
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <span id="graph-step-tag" class="px-2.5 py-0.5 rounded-md bg-blue-600 text-white text-xs font-extrabold">
+                步驟解說
+              </span>
+              <span id="graph-current-node-badge" class="text-xs font-mono font-bold text-slate-700 bg-white px-2.5 py-0.5 rounded-md border border-slate-200">
+                當前彈出節點：無
+              </span>
+            </div>
+            <p id="graph-narration-text" class="text-sm sm:text-base font-bold text-slate-900 leading-relaxed">
+              初始化起點 A...
+            </p>
+            <div id="graph-formula-box" class="mt-2.5 bg-white rounded-xl p-2.5 border border-blue-200/80 font-mono text-xs sm:text-sm text-slate-700">
+              g_score['A'] = 0, f_score['A'] = 0 + h('A') = 7
+            </div>
+          </div>
+        </div>
+
+        <!-- Open List & Came_From Table Card -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+            <h3 class="text-sm font-extrabold text-slate-900 mb-2 flex items-center justify-between">
+              <span>優先佇列 <code class="text-blue-600">open_list</code></span>
+              <span class="text-[11px] font-semibold text-slate-400">min-heap 依 f_score 排序</span>
+            </h3>
+            <div id="graph-open-list" class="flex flex-wrap gap-2 min-h-[48px] items-center"></div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+            <h3 class="text-sm font-extrabold text-slate-900 mb-2 flex items-center justify-between">
+              <span>前驅追蹤 <code class="text-emerald-600">came_from</code></span>
+              <span class="text-[11px] font-semibold text-slate-400">用於回溯最短路徑</span>
+            </h3>
+            <div id="graph-came-from" class="flex flex-wrap gap-2 min-h-[48px] items-center font-mono text-xs"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Live Node Score Table + ch14_7.py Code Trace (5 cols) -->
+      <div class="lg:col-span-5 flex flex-col gap-5">
+        <!-- Node g(n), h(n), f(n) Table -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-2.5 mb-2.5">
+            <h3 class="text-sm sm:text-base font-extrabold text-slate-900">各節點成本即時監控表</h3>
+            <span class="text-xs font-mono font-bold text-slate-500">f(n) = g(n) + h(n)</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs sm:text-sm text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-100 text-slate-600 font-bold border-b border-slate-200">
+                  <th class="py-2 px-2.5 rounded-tl-lg">節點</th>
+                  <th class="py-2 px-2.5">實際 g(n)</th>
+                  <th class="py-2 px-2.5">啟發 h(n)</th>
+                  <th class="py-2 px-2.5">總估 f(n)</th>
+                  <th class="py-2 px-2.5 rounded-tr-lg">狀態</th>
+                </tr>
+              </thead>
+              <tbody id="graph-score-tbody" class="divide-y divide-slate-100 font-mono">
+                <!-- Rows injected by JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Synchronized Python Code Panel (ch14_7.py) -->
+        <div class="bg-slate-900 text-slate-100 rounded-2xl border border-slate-800 shadow-sm overflow-hidden">
+          <div class="px-4 py-2.5 bg-slate-800/90 border-b border-slate-700 flex items-center justify-between">
+            <span class="text-xs sm:text-sm font-bold text-slate-200 flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block"></span>
+              ch14_7.py 即時程式追蹤
+            </span>
+            <span id="code-line-indicator" class="text-xs font-mono font-bold text-amber-300">第 14–21 行</span>
+          </div>
+          <div id="code-lines-box" class="py-2.5 text-xs leading-relaxed overflow-x-auto font-mono">
+            <!-- Code lines injected by JS -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom Educational Reference Card: Formula & 3 Distance Metrics -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-sm">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 pb-4 mb-4">
+        <div>
+          <h2 class="text-base sm:text-lg font-extrabold text-slate-900">
+            A* 演算法核心公式與三大啟發式距離函數（Heuristic Functions）
+          </h2>
+          <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+            當 <code class="font-bold text-slate-700">h(n) = 0</code> 時退化為 Dijkstra；只要 <code class="font-bold text-blue-700">h(n) ≤ 實際距離</code>（容許性準則），A* 保證找到全域最短路徑！
+          </p>
+        </div>
+        <div class="px-4 py-2 rounded-xl bg-blue-50 border-2 border-blue-200 font-mono text-base sm:text-lg font-extrabold text-blue-700 shrink-0 self-start md:self-auto">
+          f(n) = g(n) + h(n)
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <!-- Euclidean -->
+        <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-4 hover:border-blue-300 transition">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="font-extrabold text-slate-900 text-sm sm:text-base">1. 歐幾里德距離 (Euclidean)</span>
+            <span class="px-2 py-0.5 text-[11px] font-bold rounded bg-blue-100 text-blue-700">14-3-1 迷宮採用</span>
+          </div>
+          <div class="font-mono text-xs sm:text-sm font-bold text-blue-700 bg-white px-3 py-1.5 rounded-lg border border-slate-200 my-2">
+            √((x1 - x2)² + (y1 - y2)²)
+          </div>
+          <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+            計算兩點間的<strong>直線飛行距離</strong>，適合允許任意角度或連續平面移動的導航地圖。
+          </p>
+        </div>
+
+        <!-- Manhattan -->
+        <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-4 hover:border-amber-300 transition">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="font-extrabold text-slate-900 text-sm sm:text-base">2. 曼哈頓距離 (Manhattan)</span>
+            <span class="px-2 py-0.5 text-[11px] font-bold rounded bg-amber-100 text-amber-800">四方向網格標準</span>
+          </div>
+          <div class="font-mono text-xs sm:text-sm font-bold text-amber-700 bg-white px-3 py-1.5 rounded-lg border border-slate-200 my-2">
+            |x1 - x2| + |y1 - y2|
+          </div>
+          <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+            計算水平與垂直移動的<strong>街區總步數</strong>，最適合只能「上、下、左、右」四方向移動的網格迷宮。
+          </p>
+        </div>
+
+        <!-- Chebyshev -->
+        <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-4 hover:border-emerald-300 transition">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="font-extrabold text-slate-900 text-sm sm:text-base">3. 切比雪夫距離 (Chebyshev)</span>
+            <span class="px-2 py-0.5 text-[11px] font-bold rounded bg-emerald-100 text-emerald-800">八方向棋盤移動</span>
+          </div>
+          <div class="font-mono text-xs sm:text-sm font-bold text-emerald-700 bg-white px-3 py-1.5 rounded-lg border border-slate-200 my-2">
+            max(|x1 - x2|, |y1 - y2|)
+          </div>
+          <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+            允許<strong>八方向（含對角線）</strong>移動且對角成本為 1 時的最小步數估算（如同西洋棋國王走法）。
+          </p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // =========================================================================
+    // GLOBAL PLAYBACK & VOICE STATE
+    // =========================================================================
+    let currentMode = 'maze'; // 'maze' | 'graph'
+    let mazeAlgo = 'astar';   // 'astar' | 'dijkstra'
+    let currentStep = 0;
+    let isPlaying = false;
+    let playInterval = null;
+    let playDelay = 1400;
+    let voiceEnabled = false;
+
+    // =========================================================================
+    // MODE 1: 8x7 MAZE GRID DEFINITION (Exact Textbook Layout from Page 23-26)
+    // =========================================================================
+    const ROWS = 7;
+    const COLS = 8;
+    const START_POS = { r: 2, c: 3 };
+    const GOAL_POS = { r: 6, c: 6 };
+
+    // 1 = open corridor, 0 = wall
+    const MAZE_MAP = [
+      [1, 1, 1, 1, 1, 1, 0, 0], // Row 0: cols 0..5 open
+      [0, 1, 0, 0, 0, 0, 0, 0], // Row 1: col 1 open
+      [0, 1, 1, 1, 1, 1, 1, 0], // Row 2: cols 1..6 open (S at 2,3)
+      [0, 1, 0, 1, 0, 0, 1, 0], // Row 3: cols 1, 3, 6 open
+      [0, 1, 0, 1, 0, 1, 1, 0], // Row 4: cols 1, 3, 5, 6 open
+      [0, 1, 0, 1, 0, 1, 0, 0], // Row 5: cols 1, 3, 5 open
+      [0, 1, 1, 1, 1, 1, 1, 0]  // Row 6: cols 1..6 open (G at 6,6)
+    ];
+
+    function calcHeuristic(r, c, algo) {
+      if (algo === 'dijkstra') return 0;
+      // Euclidean distance rounded to 1 decimal place (matches textbook Page 25)
+      const dist = Math.hypot(r - GOAL_POS.r, c - GOAL_POS.c);
+      return Math.round(dist * 10) / 10;
+    }
+
+    function generateMazeSteps(algo) {
+      const steps = [];
+      const key = (r, c) => `${r},${c}`;
+      const startKey = key(START_POS.r, START_POS.c);
+      const goalKey = key(GOAL_POS.r, GOAL_POS.c);
+
+      const gScore = {};
+      const hScore = {};
+      const fScore = {};
+      const cameFrom = {};
+      const closedSet = new Set();
+      let openList = []; // array of { r, c, g, h, f }
+
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          if (MAZE_MAP[r][c] === 1) {
+            const k = key(r, c);
+            gScore[k] = Infinity;
+            hScore[k] = calcHeuristic(r, c, algo);
+            fScore[k] = Infinity;
+          }
+        }
+      }
+
+      gScore[startKey] = 0;
+      fScore[startKey] = hScore[startKey];
+      openList.push({
+        r: START_POS.r,
+        c: START_POS.c,
+        g: 0,
+        h: hScore[startKey],
+        f: fScore[startKey]
+      });
+
+      const algoTitle = algo === 'astar' ? 'A* 演算法' : 'Dijkstra 演算法';
+
+      steps.push({
+        current: { r: START_POS.r, c: START_POS.c },
+        gScore: { ...gScore },
+        hScore: { ...hScore },
+        fScore: { ...fScore },
+        closed: Array.from(closedSet),
+        open: openList.map(x => ({ ...x })),
+        path: [],
+        done: false,
+        title: `初始化起點 S (2, 3)`,
+        narration: `啟動 ${algoTitle}：將起點 S (列2, 行3) 放入開放串列 open_list，實際步數 g(S)=0，${algo === 'astar' ? `直線預估距離 h(S)=${hScore[startKey]}，總成本 f(S)=${fScore[startKey]}` : 'Dijkstra 不計算啟發距離（h=0）'}。`,
+        formula: algo === 'astar'
+          ? `f(S) = g(0) + h(${hScore[startKey]}) = ${fScore[startKey]}`
+          : `f(S) = g(0) + h(0) = 0`
+      });
+
+      const dirs = [
+        { dr: 0, dc: 1, name: '右' },
+        { dr: 1, dc: 0, name: '下' },
+        { dr: 0, dc: -1, name: '左' },
+        { dr: -1, dc: 0, name: '上' }
+      ];
+
+      while (openList.length > 0) {
+        // Sort openList by f ascending, then h ascending
+        openList.sort((a, b) => (a.f - b.f) || (a.h - b.h));
+        const curr = openList.shift();
+        const cKey = key(curr.r, curr.c);
+
+        if (closedSet.has(cKey)) continue;
+        closedSet.add(cKey);
+
+        // Check goal reached
+        if (cKey === goalKey) {
+          const finalPath = [];
+          let trace = goalKey;
+          while (trace) {
+            const [tr, tc] = trace.split(',').map(Number);
+            finalPath.unshift({ r: tr, c: tc });
+            trace = cameFrom[trace];
+          }
+          steps.push({
+            current: { r: curr.r, c: curr.c },
+            gScore: { ...gScore },
+            hScore: { ...hScore },
+            fScore: { ...fScore },
+            closed: Array.from(closedSet),
+            open: openList.map(x => ({ ...x })),
+            path: finalPath,
+            done: true,
+            title: `抵達終點 G！搜尋完成`,
+            narration: `${algoTitle}成功抵達目標 G (6, 6)！最短路徑共需 ${curr.g} 步，總共只拜訪了 ${closedSet.size} 個格子。`,
+            formula: `最短路徑總步數 g(G) = ${curr.g} 步｜總拜訪格數 = ${closedSet.size} 格`
+          });
+          break;
+        }
+
+        const updatedNeighbors = [];
+        for (const d of dirs) {
+          const nr = curr.r + d.dr;
+          const nc = curr.c + d.dc;
+          if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) continue;
+          if (MAZE_MAP[nr][nc] === 0) continue;
+          const nKey = key(nr, nc);
+          if (closedSet.has(nKey)) continue;
+
+          const tentativeG = curr.g + 1;
+          if (tentativeG < gScore[nKey]) {
+            cameFrom[nKey] = cKey;
+            gScore[nKey] = tentativeG;
+            const hVal = hScore[nKey];
+            const fVal = Math.round((tentativeG + hVal) * 10) / 10;
+            fScore[nKey] = fVal;
+            openList = openList.filter(item => key(item.r, item.c) !== nKey);
+            openList.push({ r: nr, c: nc, g: tentativeG, h: hVal, f: fVal });
+            updatedNeighbors.push(`(${nr},${nc})[f=${fVal}]`);
+          }
+        }
+
+        openList.sort((a, b) => (a.f - b.f) || (a.h - b.h));
+        const nextPick = openList[0];
+
+        steps.push({
+          current: { r: curr.r, c: curr.c },
+          gScore: { ...gScore },
+          hScore: { ...hScore },
+          fScore: { ...fScore },
+          closed: Array.from(closedSet),
+          open: openList.map(x => ({ ...x })),
+          path: [],
+          done: false,
+          title: `拜訪格子 (${curr.r}, ${curr.c})`,
+          narration: `從佇列取出最小 f 值的 (${curr.r}, ${curr.c})（g=${curr.g}, f=${curr.f}）。` +
+            (updatedNeighbors.length > 0
+              ? `擴展相鄰通道：${updatedNeighbors.join('、')}。`
+              : `此格無未拜訪的新通道（遇到死胡同或已探索區）。`) +
+            (nextPick ? ` 下一步將優先前往 f 最小的 (${nextPick.r}, ${nextPick.c})。` : ''),
+          formula: `目前 (${curr.r},${curr.c})：f = g(${curr.g}) + h(${curr.h}) = ${curr.f}`
+        });
+      }
+
+      return steps;
+    }
+
+    const MAZE_STEPS_CACHE = {
+      astar: generateMazeSteps('astar'),
+      dijkstra: generateMazeSteps('dijkstra')
+    };
+
+    // =========================================================================
+    // MODE 2: 6-NODE GRAPH & ch14_7.py STEP DEFINITION (Section 14-3-2)
+    // =========================================================================
+    const GRAPH_NODES = {
+      A: { id: 'A', x: 95,  y: 185, h: 7, label: 'A (起點)' },
+      B: { id: 'B', x: 245, y: 285, h: 6, label: 'B' },
+      C: { id: 'C', x: 265, y: 80,  h: 2, label: 'C' },
+      D: { id: 'D', x: 405, y: 285, h: 6, label: 'D' },
+      E: { id: 'E', x: 425, y: 165, h: 3, label: 'E' },
+      F: { id: 'F', x: 585, y: 185, h: 0, label: 'F (目標)' }
+    };
+
+    const GRAPH_EDGES = [
+      { u: 'A', v: 'B', w: 1, lx: 155, ly: 252 },
+      { u: 'A', v: 'C', w: 3, lx: 165, ly: 116 },
+      { u: 'B', v: 'D', w: 1, lx: 325, ly: 306 },
+      { u: 'B', v: 'E', w: 5, lx: 322, ly: 210 },
+      { u: 'C', v: 'F', w: 7, lx: 435, ly: 112 },
+      { u: 'D', v: 'E', w: 1, lx: 434, ly: 230 },
+      { u: 'E', v: 'F', w: 2, lx: 515, ly: 156 }
+    ];
+
+    const CH14_7_CODE = [
+      "def a_star(graph, start, goal, h):",
+      "    open_list = []",
+      "    heapq.heappush(open_list, (0, start))",
+      "    came_from = {}",
+      "    g_score = {node: float('inf') for node in graph}",
+      "    g_score[start] = 0",
+      "    f_score = {node: float('inf') for node in graph}",
+      "    f_score[start] = h(start)",
+      "    while open_list:",
+      "        current_f, current = heapq.heappop(open_list)",
+      "        if current == goal:",
+      "            return reconstruct_path(came_from, current), g_score[goal]",
+      "        for neighbor, cost in graph[current].items():",
+      "            tentative_g_score = g_score[current] + cost",
+      "            if tentative_g_score < g_score[neighbor]:",
+      "                came_from[neighbor] = current",
+      "                g_score[neighbor] = tentative_g_score",
+      "                f_score[neighbor] = g_score[neighbor] + h(neighbor)",
+      "                heapq.heappush(open_list, (f_score[neighbor], neighbor))"
+    ];
+
+    const GRAPH_STEPS = [
+      {
+        phase: "1. 初始化起點",
+        current: null,
+        activeEdge: null,
+        closed: [],
+        open: [{ node: 'A', f: 7 }],
+        g: { A: 0, B: Infinity, C: Infinity, D: Infinity, E: Infinity, F: Infinity },
+        f: { A: 7, B: Infinity, C: Infinity, D: Infinity, E: Infinity, F: Infinity },
+        cameFrom: {},
+        finalPath: [],
+        lines: [2, 3, 5, 6, 8],
+        narration: "初始化起點 A：設定實際成本 g(A) = 0，加上啟發直線距離 h(A) = 7，得到 f(A) = 7，將 A 推入優先佇列 open_list。",
+        formula: "g['A'] = 0  |  f['A'] = g(0) + h(7) = 7"
+      },
+      {
+        phase: "2. 彈出 A 並展開鄰居",
+        current: 'A',
+        activeEdge: 'A-B',
+        closed: ['A'],
+        open: [{ node: 'C', f: 5 }, { node: 'B', f: 7 }],
+        g: { A: 0, B: 1, C: 3, D: Infinity, E: Infinity, F: Infinity },
+        f: { A: 7, B: 7, C: 5, D: Infinity, E: Infinity, F: Infinity },
+        cameFrom: { B: 'A', C: 'A' },
+        finalPath: [],
+        lines: [10, 13, 14, 15, 16, 17, 18, 19],
+        narration: "從 open_list 彈出 A，檢查鄰居 B 與 C：B 的 f(B) = 1 + 6 = 7；而 C 因為離終點很近 h(C)=2，所以 f(C) = 3 + 2 = 5（排在佇列最前面！）。",
+        formula: "B: f = 1 + 6 = 7  |  C: f = 3 + 2 = 5（C 看起來非常有希望！）"
+      },
+      {
+        phase: "3. 優先嘗試 C（受啟發值吸引）",
+        current: 'C',
+        activeEdge: 'C-F',
+        closed: ['A', 'C'],
+        open: [{ node: 'B', f: 7 }, { node: 'F', f: 10 }],
+        g: { A: 0, B: 1, C: 3, D: Infinity, E: Infinity, F: 10 },
+        f: { A: 7, B: 7, C: 5, D: Infinity, E: Infinity, F: 10 },
+        cameFrom: { B: 'A', C: 'A', F: 'C' },
+        finalPath: [],
+        lines: [10, 13, 14, 15, 16, 17, 18, 19],
+        narration: "因為 f(C)=5 最小，A* 先彈出 C 探索！但發現 C→F 的邊權重高達 7，導致經由 C 抵達 F 的總成本 f(F) = 3 + 7 + 0 = 10，比佇列裡的 B(f=7) 還大！",
+        formula: "tentative_g(F) = g(C)[3] + cost(7) = 10  ⇒  f(F) = 10 + 0 = 10 > f(B)[7]"
+      },
+      {
+        phase: "4. 智慧轉向：改彈出 B (f=7)",
+        current: 'B',
+        activeEdge: 'B-D',
+        closed: ['A', 'C', 'B'],
+        open: [{ node: 'D', f: 8 }, { node: 'E', f: 9 }, { node: 'F', f: 10 }],
+        g: { A: 0, B: 1, C: 3, D: 2, E: 6, F: 10 },
+        f: { A: 7, B: 7, C: 5, D: 8, E: 9, F: 10 },
+        cameFrom: { B: 'A', C: 'A', D: 'B', E: 'B', F: 'C' },
+        finalPath: [],
+        lines: [10, 13, 14, 15, 16, 17, 18, 19],
+        narration: "A* 果斷暫緩 f=10 的 F，改彈出目前最小 f(B)=7 的節點 B！展開 B 的鄰居：更新 D 的 f(D) = 2 + 6 = 8，以及 E 的 f(E) = 6 + 3 = 9。",
+        formula: "D: g = 1+1 = 2, f = 2+6 = 8  |  E: g = 1+5 = 6, f = 6+3 = 9"
+      },
+      {
+        phase: "5. 彈出 D (f=8) 並找到更短的 E",
+        current: 'D',
+        activeEdge: 'D-E',
+        closed: ['A', 'C', 'B', 'D'],
+        open: [{ node: 'E', f: 6 }, { node: 'F', f: 10 }],
+        g: { A: 0, B: 1, C: 3, D: 2, E: 3, F: 10 },
+        f: { A: 7, B: 7, C: 5, D: 8, E: 6, F: 10 },
+        cameFrom: { B: 'A', C: 'A', D: 'B', E: 'D', F: 'C' },
+        finalPath: [],
+        lines: [14, 15, 16, 17, 18, 19],
+        narration: "彈出 f(D)=8 的節點 D，檢查 D→E（權重 1）：新成本 2 + 1 = 3 小於原本 E 的 6！立即將 E 的前驅改為 D，並更新 f(E) = 3 + 3 = 6。",
+        formula: "tentative_g(E) = g(D)[2] + 1 = 3 < 6  ⇒  came_from['E'] = 'D', f(E) = 3 + 3 = 6"
+      },
+      {
+        phase: "6. 彈出 E (f=6) 並刷新 F 最佳成本",
+        current: 'E',
+        activeEdge: 'E-F',
+        closed: ['A', 'C', 'B', 'D', 'E'],
+        open: [{ node: 'F', f: 5 }],
+        g: { A: 0, B: 1, C: 3, D: 2, E: 3, F: 5 },
+        f: { A: 7, B: 7, C: 5, D: 8, E: 6, F: 5 },
+        cameFrom: { B: 'A', C: 'A', D: 'B', E: 'D', F: 'E' },
+        finalPath: [],
+        lines: [14, 15, 16, 17, 18, 19],
+        narration: "彈出 f(E)=6 的節點 E，檢查 E→F（權重 2）：新成本 3 + 2 = 5 大幅優於先前經由 C 的 10！將 F 的前驅更新為 E，f(F) 降為 5。",
+        formula: "tentative_g(F) = g(E)[3] + 2 = 5 < 10  ⇒  came_from['F'] = 'E', f(F) = 5 + 0 = 5"
+      },
+      {
+        phase: "7. 彈出目標 F！回溯最短路徑",
+        current: 'F',
+        activeEdge: null,
+        closed: ['A', 'C', 'B', 'D', 'E', 'F'],
+        open: [],
+        g: { A: 0, B: 1, C: 3, D: 2, E: 3, F: 5 },
+        f: { A: 7, B: 7, C: 5, D: 8, E: 6, F: 5 },
+        cameFrom: { B: 'A', C: 'A', D: 'B', E: 'D', F: 'E' },
+        finalPath: ['A', 'B', 'D', 'E', 'F'],
+        lines: [10, 11, 12],
+        narration: "從 open_list 彈出目標節點 F！觸發 current == goal 終止條件，沿 came_from 字典反向回溯，輸出最短路徑 A → B → D → E → F，總花費成本為 5！",
+        formula: "最短路徑：A → B → D → E → F  |  路徑花費總成本：5（比 A→C→F 的 10 省一半！）"
+      }
+    ];
+
+    // =========================================================================
+    // MODE & PLAYBACK CONTROLS
+    // =========================================================================
+    function getActiveSteps() {
+      return currentMode === 'maze' ? MAZE_STEPS_CACHE[mazeAlgo] : GRAPH_STEPS;
+    }
+
+    function switchMode(mode) {
+      stopPlay();
+      currentMode = mode;
+      currentStep = 0;
+
+      const tabMaze = document.getElementById('tab-maze');
+      const tabGraph = document.getElementById('tab-graph');
+      const viewMaze = document.getElementById('view-maze');
+      const viewGraph = document.getElementById('view-graph');
+
+      if (mode === 'maze') {
+        tabMaze.className = 'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all bg-white text-blue-700 shadow-sm border border-slate-200/80';
+        tabGraph.className = 'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all text-slate-600 hover:text-slate-900';
+        viewMaze.classList.remove('hidden');
+        viewGraph.classList.add('hidden');
+      } else {
+        tabGraph.className = 'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all bg-white text-blue-700 shadow-sm border border-slate-200/80';
+        tabMaze.className = 'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all text-slate-600 hover:text-slate-900';
+        viewGraph.classList.remove('hidden');
+        viewMaze.classList.add('hidden');
+      }
+      render();
+    }
+
+    function setMazeAlgo(algo) {
+      stopPlay();
+      mazeAlgo = algo;
+      currentStep = 0;
+
+      const btnAstar = document.getElementById('btn-algo-astar');
+      const btnDij = document.getElementById('btn-algo-dijkstra');
+      const badge = document.getElementById('maze-algo-badge');
+
+      if (algo === 'astar') {
+        btnAstar.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white shadow-sm transition';
+        btnDij.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition';
+        badge.className = 'px-2.5 py-0.5 text-xs font-bold rounded-full bg-blue-100 text-blue-800';
+        badge.textContent = 'A* 啟發式搜尋';
+      } else {
+        btnDij.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-600 text-white shadow-sm transition';
+        btnAstar.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition';
+        badge.className = 'px-2.5 py-0.5 text-xs font-bold rounded-full bg-amber-100 text-amber-800';
+        badge.textContent = 'Dijkstra 盲目擴散 (h=0)';
+      }
+      render();
+    }
+
+    function nextStep() {
+      const steps = getActiveSteps();
+      if (currentStep < steps.length - 1) {
+        currentStep++;
+        render(true);
+      } else {
+        stopPlay();
+      }
+    }
+
+    function prevStep() {
+      stopPlay();
+      if (currentStep > 0) {
+        currentStep--;
+        render(true);
+      }
+    }
+
+    function resetAnimation() {
+      stopPlay();
+      currentStep = 0;
+      render(false);
+    }
+
+    function togglePlay() {
+      if (isPlaying) {
+        stopPlay();
+      } else {
+        const steps = getActiveSteps();
+        if (currentStep >= steps.length - 1) {
+          currentStep = 0;
+        }
+        isPlaying = true;
+        document.getElementById('play-icon').textContent = '⏸';
+        document.getElementById('play-label').textContent = '暫停播放';
+        render(true);
+        playInterval = setInterval(() => {
+          const s = getActiveSteps();
+          if (currentStep < s.length - 1) {
+            currentStep++;
+            render(true);
+          } else {
+            stopPlay();
+          }
+        }, playDelay);
+      }
+    }
+
+    function stopPlay() {
+      isPlaying = false;
+      if (playInterval) {
+        clearInterval(playInterval);
+        playInterval = null;
+      }
+      document.getElementById('play-icon').textContent = '▶';
+      document.getElementById('play-label').textContent = '自動播放';
+    }
+
+    function changeSpeed() {
+      playDelay = Number(document.getElementById('speed-select').value);
+      if (isPlaying) {
+        stopPlay();
+        togglePlay();
+      }
+    }
+
+    // =========================================================================
+    // WEB SPEECH API (zh-TW) VOICE NARRATION
+    // =========================================================================
+    function toggleVoice() {
+      voiceEnabled = !voiceEnabled;
+      const btn = document.getElementById('btn-voice');
+      const icon = document.getElementById('voice-icon');
+      const label = document.getElementById('voice-label');
+
+      if (voiceEnabled) {
+        btn.className = 'px-3.5 py-2 rounded-xl border border-emerald-300 bg-emerald-50 text-emerald-800 font-bold text-xs sm:text-sm transition flex items-center gap-1.5';
+        icon.textContent = '🔊';
+        label.textContent = '語音旁白：開';
+        speakCurrentStep();
+      } else {
+        btn.className = 'px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs sm:text-sm transition flex items-center gap-1.5';
+        icon.textContent = '🔇';
+        label.textContent = '語音旁白：關';
+        if ('speechSynthesis' in window) {
+          window.speechSynthesis.cancel();
+        }
+      }
+    }
+
+    function speakCurrentStep() {
+      if (!voiceEnabled || !('speechSynthesis' in window)) return;
+      window.speechSynthesis.cancel();
+      const steps = getActiveSteps();
+      const text = steps[currentStep].narration
+        .replace(/→/g, ' 到 ')
+        .replace(/⇒/g, '，因此 ')
+        .replace(/open_list/g, '開放串列')
+        .replace(/came_from/g, '前驅字典');
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'zh-TW';
+      utterance.rate = 1.05;
+      window.speechSynthesis.speak(utterance);
+    }
+
+    // =========================================================================
+    // RENDER ENGINE
+    // =========================================================================
+    function render(shouldSpeak = false) {
+      const steps = getActiveSteps();
+      const step = steps[currentStep];
+
+      // Update global playback controls
+      document.getElementById('btn-prev').disabled = currentStep === 0;
+      document.getElementById('btn-next').disabled = currentStep === steps.length - 1;
+      document.getElementById('step-counter').textContent = `步驟 ${currentStep + 1} / ${steps.length}`;
+      const pct = Math.round(((currentStep + 1) / steps.length) * 100);
+      document.getElementById('step-progress').style.width = `${pct}%`;
+
+      if (currentMode === 'maze') {
+        renderMaze(step);
+      } else {
+        renderGraph(step);
+      }
+
+      if (shouldSpeak) {
+        speakCurrentStep();
+      }
+    }
+
+    // --- Render Mode 1: Maze ---
+    function renderMaze(step) {
+      const gridEl = document.getElementById('maze-grid');
+      const closedSet = new Set(step.closed);
+      const openMap = new Map(step.open.map(o => [`${o.r},${o.c}`, o]));
+      const pathSet = new Set(step.path.map(p => `${p.r},${p.c}`));
+
+      let html = '';
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const k = `${r},${c}`;
+          const isWall = MAZE_MAP[r][c] === 0;
+          const isStart = r === START_POS.r && c === START_POS.c;
+          const isGoal = r === GOAL_POS.r && c === GOAL_POS.c;
+          const isCurrent = step.current && step.current.r === r && step.current.c === c;
+          const isPath = pathSet.has(k);
+          const isClosed = closedSet.has(k);
+          const isOpen = openMap.has(k);
+
+          if (isWall) {
+            html += `<div class="aspect-square rounded-lg bg-slate-900/90 border border-slate-800"></div>`;
+            continue;
+          }
+
+          let cellBg = 'bg-white border-slate-300 text-slate-800';
+          if (isPath && !isStart && !isGoal) {
+            cellBg = 'bg-rose-500 border-rose-700 text-white shadow-md scale-[1.03]';
+          } else if (isStart) {
+            cellBg = 'bg-blue-600 border-blue-800 text-white shadow-md';
+          } else if (isGoal) {
+            cellBg = 'bg-emerald-600 border-emerald-800 text-white shadow-md';
+          } else if (isCurrent) {
+            cellBg = 'bg-amber-400 border-amber-700 text-slate-950 shadow-md scale-[1.04] ring-2 ring-amber-300';
+          } else if (isClosed) {
+            cellBg = 'bg-amber-100 border-amber-400 text-slate-900';
+          } else if (isOpen) {
+            cellBg = 'bg-sky-100 border-sky-400 text-slate-900';
+          }
+
+          const gVal = step.gScore[k];
+          const hVal = step.hScore[k];
+          const fVal = step.fScore[k];
+          const discovered = gVal !== Infinity;
+
+          if (isStart || isGoal) {
+            const label = isStart ? 'S' : 'G';
+            const sub = isStart ? `g:0 h:${hVal}` : (discovered ? `g:${gVal}` : '目標');
+            html += `
+              <div class="maze-cell aspect-square rounded-lg border-2 ${cellBg} flex flex-col items-center justify-center p-1 select-none">
+                <span class="text-base sm:text-lg font-black leading-none">${label}</span>
+                <span class="text-[9px] sm:text-[10px] font-mono font-bold opacity-90 mt-1">${sub}</span>
+              </div>
+            `;
+          } else if (discovered) {
+            const fColor = isPath ? 'text-white' : 'text-slate-950';
+            const gColor = isPath ? 'text-rose-100' : 'text-blue-700';
+            const hColor = isPath ? 'text-rose-100' : 'text-rose-600';
+            html += `
+              <div class="maze-cell aspect-square rounded-lg border-2 ${cellBg} flex flex-col justify-between p-1 font-mono leading-none select-none">
+                <div class="text-center font-black text-xs sm:text-sm ${fColor} pt-0.5">${fVal}</div>
+                <div class="flex justify-between text-[9px] sm:text-[10px] font-bold">
+                  <span class="${gColor}">${gVal}</span>
+                  <span class="${hColor}">${hVal}</span>
+                </div>
+              </div>
+            `;
+          } else {
+            html += `
+              <div class="maze-cell aspect-square rounded-lg border ${cellBg} flex items-center justify-center text-[10px] font-mono text-slate-400 select-none">
+                ${mazeAlgo === 'astar' ? `h:${hVal}` : ''}
+              </div>
+            `;
+          }
+        }
+      }
+      gridEl.innerHTML = html;
+
+      // Update stats
+      document.getElementById('maze-stat-visited').textContent = `${step.closed.length} 格`;
+      document.getElementById('maze-stat-open').textContent = `${step.open.length} 格`;
+      document.getElementById('maze-stat-path').textContent = step.done ? `${step.path.length - 1} 步` : '搜尋中...';
+
+      // Update narration card
+      const card = document.getElementById('maze-narration-card');
+      const badge = document.getElementById('maze-step-badge');
+      if (step.done) {
+        card.className = 'bg-emerald-50 border-2 border-emerald-300 rounded-2xl p-4 sm:p-5 shadow-sm transition-all';
+        badge.className = 'px-2.5 py-0.5 rounded-md bg-emerald-600 text-white text-xs font-extrabold tracking-wide';
+      } else {
+        card.className = 'bg-blue-50/90 border-2 border-blue-200 rounded-2xl p-4 sm:p-5 shadow-sm transition-all';
+        badge.className = 'px-2.5 py-0.5 rounded-md bg-blue-600 text-white text-xs font-extrabold tracking-wide';
+      }
+      badge.textContent = step.title;
+      document.getElementById('maze-coord-badge').textContent = `目前焦點：(${step.current.r}, ${step.current.c})`;
+      document.getElementById('maze-narration-text').textContent = step.narration;
+      document.getElementById('maze-formula-detail').textContent = step.formula;
+
+      // Update Open List Pills
+      const openEl = document.getElementById('maze-open-list');
+      if (step.open.length === 0) {
+        openEl.innerHTML = `<span class="text-xs text-slate-400 font-semibold">（佇列已清空）</span>`;
+      } else {
+        openEl.innerHTML = step.open.map((item, idx) => `
+          <div class="px-2.5 py-1.5 rounded-lg font-mono text-xs font-bold border ${idx === 0 ? 'bg-amber-100 border-amber-400 text-amber-950 shadow-sm' : 'bg-slate-50 border-slate-200 text-slate-700'}">
+            (${item.r},${item.c}) <span class="text-blue-700">f=${item.f}</span>
+          </div>
+        `).join('');
+      }
+    }
+
+    // --- Render Mode 2: 6-Node Graph & ch14_7.py ---
+    function renderGraph(step) {
+      const svg = document.getElementById('astar-svg');
+      const closedSet = new Set(step.closed);
+      const openMap = new Map(step.open.map(o => [o.node, o.f]));
+      const pathEdges = new Set();
+      for (let i = 0; i < step.finalPath.length - 1; i++) {
+        const a = step.finalPath[i];
+        const b = step.finalPath[i + 1];
+        pathEdges.add(`${a}-${b}`);
+        pathEdges.add(`${b}-${a}`);
+      }
+
+      let svgContent = '';
+
+      // 1. Draw Edges
+      GRAPH_EDGES.forEach(edge => {
+        const uNode = GRAPH_NODES[edge.u];
+        const vNode = GRAPH_NODES[edge.v];
+        const edgeKey = `${edge.u}-${edge.v}`;
+        const revKey = `${edge.v}-${edge.u}`;
+        const isFinalEdge = pathEdges.has(edgeKey);
+        const isActiveEdge = step.activeEdge === edgeKey || step.activeEdge === revKey;
+
+        let stroke = '#cbd5e1';
+        let strokeWidth = 3;
+        let badgeBg = '#ffffff';
+        let badgeBorder = '#cbd5e1';
+        let badgeText = '#475569';
+
+        if (isFinalEdge) {
+          stroke = '#e11d48';
+          strokeWidth = 6;
+          badgeBg = '#ffe4e6';
+          badgeBorder = '#e11d48';
+          badgeText = '#be123c';
+        } else if (isActiveEdge) {
+          stroke = '#d97706';
+          strokeWidth = 5;
+          badgeBg = '#fef3c7';
+          badgeBorder = '#d97706';
+          badgeText = '#b45309';
+        }
+
+        svgContent += `
+          <line x1="${uNode.x}" y1="${uNode.y}" x2="${vNode.x}" y2="${vNode.y}"
+                stroke="${stroke}" stroke-width="${strokeWidth}" stroke-linecap="round" />
+          <g transform="translate(${edge.lx}, ${edge.ly})">
+            <rect x="-15" y="-13" width="30" height="26" rx="7" fill="${badgeBg}" stroke="${badgeBorder}" stroke-width="2" />
+            <text x="0" y="5" text-anchor="middle" font-size="13" font-weight="800" fill="${badgeText}" font-family="JetBrains Mono, monospace">
+              ${edge.w}
+            </text>
+          </g>
+        `;
+      });
+
+      // 2. Draw Nodes
+      Object.values(GRAPH_NODES).forEach(node => {
+        const isCurrent = step.current === node.id;
+        const isPathNode = step.finalPath.includes(node.id);
+        const isClosed = closedSet.has(node.id);
+        const isOpen = openMap.has(node.id);
+
+        let fill = '#1e293b';
+        let ringColor = 'none';
+        if (isPathNode) {
+          fill = node.id === 'F' ? '#059669' : '#e11d48';
+          ringColor = '#fda4af';
+        } else if (isCurrent) {
+          fill = '#d97706';
+          ringColor = '#fde68a';
+        } else if (node.id === 'A') {
+          fill = '#2563eb';
+        } else if (node.id === 'F') {
+          fill = '#059669';
+        } else if (isClosed) {
+          fill = '#475569';
+        } else if (isOpen) {
+          fill = '#0284c7';
+        }
+
+        const gVal = step.g[node.id] === Infinity ? '∞' : step.g[node.id];
+        const fVal = step.f[node.id] === Infinity ? '∞' : step.f[node.id];
+
+        svgContent += `
+          <g transform="translate(${node.x}, ${node.y})">
+            ${ringColor !== 'none' ? `<circle r="34" fill="none" stroke="${ringColor}" stroke-width="5" />` : ''}
+            <circle r="27" fill="${fill}" stroke="#ffffff" stroke-width="3" />
+            <text x="0" y="7" text-anchor="middle" font-size="20" font-weight="900" fill="#ffffff">${node.id}</text>
+
+            <!-- Top Heuristic Badge h(n) -->
+            <g transform="translate(0, -45)">
+              <rect x="-32" y="-11" width="64" height="22" rx="6" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.5" />
+              <text x="0" y="4" text-anchor="middle" font-size="11.5" font-weight="800" fill="#b45309" font-family="JetBrains Mono, monospace">
+                h=${node.h}
+              </text>
+            </g>
+
+            <!-- Bottom Score Pill g & f -->
+            <g transform="translate(0, 44)">
+              <rect x="-48" y="-11" width="96" height="23" rx="6" fill="#0f172a" />
+              <text x="0" y="4" text-anchor="middle" font-size="11.5" font-weight="700" fill="#f8fafc" font-family="JetBrains Mono, monospace">
+                g:${gVal} | f:${fVal}
+              </text>
+            </g>
+          </g>
+        `;
+      });
+
+      svg.innerHTML = svgContent;
+
+      // Update Narration Card
+      const card = document.getElementById('graph-narration-card');
+      const tag = document.getElementById('graph-step-tag');
+      if (step.finalPath.length > 0) {
+        card.className = 'mt-4 bg-emerald-50 border-2 border-emerald-300 rounded-2xl p-4 transition-all';
+        tag.className = 'px-2.5 py-0.5 rounded-md bg-emerald-600 text-white text-xs font-extrabold';
+      } else {
+        card.className = 'mt-4 bg-blue-50/90 border-2 border-blue-200 rounded-2xl p-4 transition-all';
+        tag.className = 'px-2.5 py-0.5 rounded-md bg-blue-600 text-white text-xs font-extrabold';
+      }
+      document.getElementById('graph-phase-badge').textContent = step.phase;
+      tag.textContent = step.phase;
+      document.getElementById('graph-current-node-badge').textContent = `當前彈出節點：${step.current || '初始化'}`;
+      document.getElementById('graph-narration-text').textContent = step.narration;
+      document.getElementById('graph-formula-box').textContent = step.formula;
+
+      // Update Open List
+      const openBox = document.getElementById('graph-open-list');
+      if (step.open.length === 0) {
+        openBox.innerHTML = `<span class="text-xs text-slate-400 font-semibold">（已抵達目標 F，佇列搜尋結束）</span>`;
+      } else {
+        openBox.innerHTML = step.open.map((item, i) => `
+          <span class="px-3 py-1.5 rounded-lg font-mono text-xs font-extrabold border ${i === 0 ? 'bg-amber-100 border-amber-400 text-amber-950' : 'bg-slate-50 border-slate-200 text-slate-700'}">
+            (f=${item.f}, '${item.node}')
+          </span>
+        `).join('');
+      }
+
+      // Update Came_From
+      const cameBox = document.getElementById('graph-came-from');
+      const entries = Object.entries(step.cameFrom);
+      if (entries.length === 0) {
+        cameBox.innerHTML = `<span class="text-slate-400 font-sans font-semibold">{}（尚無前驅紀錄）</span>`;
+      } else {
+        cameBox.innerHTML = entries.map(([k, v]) => `
+          <span class="px-2.5 py-1 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-900 font-bold">
+            '${k}'←'${v}'
+          </span>
+        `).join('');
+      }
+
+      // Update Score Table
+      const tbody = document.getElementById('graph-score-tbody');
+      tbody.innerHTML = Object.values(GRAPH_NODES).map(node => {
+        const gVal = step.g[node.id] === Infinity ? '∞' : step.g[node.id];
+        const fVal = step.f[node.id] === Infinity ? '∞' : step.f[node.id];
+        const isCurr = step.current === node.id;
+        const isPath = step.finalPath.includes(node.id);
+        const isClosed = closedSet.has(node.id);
+        const isOpen = openMap.has(node.id);
+
+        let statusBadge = `<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-500 font-sans font-bold text-[11px]">未探索</span>`;
+        if (isPath) {
+          statusBadge = `<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-700 font-sans font-bold text-[11px]">最佳路徑</span>`;
+        } else if (isCurr) {
+          statusBadge = `<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-sans font-bold text-[11px]">目前展開</span>`;
+        } else if (isClosed) {
+          statusBadge = `<span class="px-2 py-0.5 rounded bg-slate-200 text-slate-700 font-sans font-bold text-[11px]">已拜訪</span>`;
+        } else if (isOpen) {
+          statusBadge = `<span class="px-2 py-0.5 rounded bg-sky-100 text-sky-700 font-sans font-bold text-[11px]">候選佇列</span>`;
+        }
+
+        return `
+          <tr class="${isCurr ? 'bg-amber-50/80' : (isPath ? 'bg-rose-50/60' : '')}">
+            <td class="py-2 px-2.5 font-extrabold text-slate-900">${node.label}</td>
+            <td class="py-2 px-2.5 text-blue-700 font-bold">${gVal}</td>
+            <td class="py-2 px-2.5 text-amber-700 font-bold">${node.h}</td>
+            <td class="py-2 px-2.5 text-slate-900 font-extrabold">${fVal}</td>
+            <td class="py-2 px-2.5">${statusBadge}</td>
+          </tr>
+        `;
+      }).join('');
+
+      // Update Code Trace Panel
+      const codeBox = document.getElementById('code-lines-box');
+      const activeSet = new Set(step.lines);
+      document.getElementById('code-line-indicator').textContent = `執行第 ${step.lines.join(', ')} 行`;
+      codeBox.innerHTML = CH14_7_CODE.map((line, idx) => {
+        const lineNo = idx + 1;
+        const isHighlighted = activeSet.has(lineNo);
+        const escaped = line.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        return `
+          <div class="code-line px-3.5 py-0.5 flex items-center gap-3 border-l-4 ${isHighlighted ? 'bg-blue-900/60 border-amber-400 text-white font-bold' : 'border-transparent text-slate-300'}">
+            <span class="text-slate-500 select-none w-5 text-right shrink-0">${lineNo}</span>
+            <span class="whitespace-pre">${escaped}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // Boot on load
+    window.addEventListener('DOMContentLoaded', () => {
+      render(false);
+    });
+  </script>
+</body>
+</html>
